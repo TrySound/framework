@@ -1,0 +1,449 @@
+# Reactive template framework — design
+
+Status: agreed design direction; not yet implemented.
+
+## Purpose
+
+A small browser-side library for reactive applications authored in native HTML templates. JavaScript supplies signals and event handlers; the runtime creates and updates only the relevant DOM regions.
+
+The framework requires no build step. Its defining constraint is that template values are **paths, not JavaScript expressions**.
+
+## Design principles
+
+- Use native HTML and ordinary DOM events.
+- Use explicit Preact Signals for reactivity.
+- Keep state and methods in one app namespace.
+- Separate element bindings from structural control flow.
+- Use processing-instruction syntax for text bindings, conditions, and iterations.
+- Recognize binding nodes directly instead of scanning text for interpolation tokens.
+- Preserve keyed DOM identity when items move.
+- Make resource ownership and destruction deterministic.
+- Do not require native HTML streaming support.
+
+## Example
+
+`defineApp(name, factory)` immediately mounts existing matching templates and returns a definition handle with `destroy()`. The template marker below, `data-app`, is the working spelling.
+
+```js
+import { signal } from '@preact/signals-core';
+import { defineApp, onDestroy } from 'framework';
+
+// "framework" is a placeholder package name.
+const app = defineApp('todos', () => {
+  const draft = signal('');
+  const todos = signal([]);
+
+  const onOnline = () => {
+    // Optional instance-specific external work.
+  };
+  window.addEventListener('online', onOnline);
+  onDestroy(() => window.removeEventListener('online', onOnline));
+
+  return {
+    draft,
+    todos,
+
+    updateDraft(event) {
+      draft.value = event.currentTarget.value;
+    },
+
+    add() {
+      const title = draft.value.trim();
+      if (!title) return;
+
+      todos.value = [
+        ...todos.value,
+        { id: crypto.randomUUID(), title },
+      ];
+      draft.value = '';
+    },
+
+    remove(event) {
+      const id = event.currentTarget.dataset.id;
+      todos.value = todos.value.filter(todo => todo.id !== id);
+    },
+  };
+});
+```
+
+```html
+<section>
+  <template data-app="todos">
+    <input :value="draft" @input="updateDraft">
+    <button @click="add">Add</button>
+
+    <ul>
+      <?each todos as todo, index (todo.id)>
+        <li>
+          <span><?bind index>: <?bind todo.title></span>
+          <button :data-id="todo.id" @click="remove">Remove</button>
+        </li>
+      <?else>
+        <li>No tasks yet.</li>
+      <?endeach>
+    </ul>
+  </template>
+</section>
+```
+
+## App definition and mounting
+
+- `defineApp(name, factory)` registers an app definition and immediately mounts matching templates already in the document.
+- Call it after the intended templates have been parsed into the document; it does not wait for DOM readiness.
+- Templates inserted later are not automatically discovered. No insertion observer is included initially.
+- Every matching template creates an independent app instance by invoking its factory.
+- The returned definition handle owns all instances mounted by that call. Its `destroy()` method destroys all of them.
+- Signals may be created inside the factory so they are instance-local.
+- The factory returns one object containing values, signals, and methods. There are no separate `state` and `methods` namespaces.
+- Methods use ordinary JavaScript closures. There is no framework-specific `this` binding.
+- The application source lives inside a marked `<template>`.
+- Rendered nodes mount into that template's parent at the template's position.
+- An instance owns its rendered nodes, not unrelated siblings or the entire parent.
+- The source template is retained separately from the rendered instance.
+
+```js
+const app = defineApp('todos', factory);
+// Later, destroy every instance owned by this definition handle.
+app.destroy();
+```
+
+`onDestroy` registers per-instance cleanup; it is not itself a destruction trigger. Nested templates remain inert: neither compile their contents nor discover apps inside them.
+
+## Path-only template values
+
+Examples:
+
+```html
+<?bind title>
+<?bind user.profile.name>
+<div :title="user.profile.name"></div>
+<?if todos.length>
+  <p>There are tasks.</p>
+<?endif>
+```
+
+A value is a dot-separated property path. The runtime:
+
+1. Resolves the root name from the nearest loop scope, then enclosing scopes, then the app object.
+2. Automatically unwraps signals at the root and while traversing the path, including the final value.
+3. Stops safely when an intermediate value is null or undefined, yielding undefined.
+4. Uses the resolved value according to the binding type.
+
+Consequences:
+
+- `user.profile.name` behaves like a null-safe property traversal.
+- A missing text value renders as empty text.
+- Loop locals can shadow outer names.
+- `todos.length` is valid; `todos.length > 0` is not.
+- `<?bind path>` creates text, never raw HTML.
+
+Not supported:
+
+- Calls: `format(user.name)`.
+- Operators: `!busy`, `count + 1`, or `a ?? b`.
+- Bracket access: `items[0]` or `items[selected]`.
+- Inline object or array literals.
+- Assignments or arbitrary JavaScript evaluation.
+- A framework-specific computed-property API.
+
+Derived logic belongs in JavaScript. No `eval` or `new Function` is needed for path resolution.
+
+## Reactivity
+
+Use explicit signals from `@preact/signals-core`.
+
+```js
+const count = signal(0);
+const user = signal({ name: 'Ada' });
+
+count.value++;
+user.value = { ...user.value, name: 'Grace' };
+```
+
+- Plain values are allowed but are not independently reactive.
+- Framework binding effects subscribe to the signals they read.
+- Templates do not write `.value`; the resolver unwraps signals.
+- Native Preact Signals semantics apply. The framework does not add deep proxies.
+- Mutating `user.value.name` alone does not notify subscribers; replacing the containing signal value does.
+- Arrays follow the same rule: assign a new array or otherwise perform an update that notifies the signal.
+
+## Element bindings
+
+### Text
+
+```html
+<p>Hello, <?bind user.name>!</p>
+```
+
+`<?bind path>` is the canonical text-binding syntax. Resolve the path, automatically unwrap signals, and bind the result to a text node. Null and undefined produce empty text; HTML is never interpreted.
+
+Reactive updates preserve the bound text node's identity.
+
+`bind` is a standalone instruction, not a block, and has no closing marker. It uses the same native-processing-instruction and legacy-comment normalization as structural markers.
+
+Marker-looking text inside attributes or text-parsing contexts does not create a binding; use `:attribute` bindings where appropriate.
+
+### Attributes and properties
+
+```html
+<input :value="draft" :disabled="busy">
+<input type="checkbox" :checked="selected">
+<div :hidden="hidden" :class="classes" :style="styles"></div>
+```
+
+Bind attributes by default. Use a small explicit allowlist of native form-property exceptions, including `value` and `checked`, for correct current-state updates and better developer experience. Do not select arbitrary DOM properties merely because a property exists on the element.
+
+Required outcomes include:
+
+- Native form `value` and `checked` bindings update the appropriate DOM properties without requiring `v-model`.
+- Boolean attributes use presence/absence semantics.
+- String-valued attributes such as `aria-expanded` can serialize false as `"false"` rather than removing the attribute.
+- Null and undefined remove ordinary attributes; property bindings apply the appropriate property-reset behavior.
+- Avoid unnecessary form property writes that disturb selection or other input state.
+
+The exact form-property allowlist and per-element exception table must be pinned before implementation. DOM-replacing bindings such as `textContent`, `innerHTML`, and `outerHTML` are unsupported; diagnose them rather than dispatching them to properties or silently treating them as ordinary bound attributes.
+
+Class and style are ordinary string-valued attribute bindings:
+
+```html
+<div :class="appearance.classes" :style="appearance.styles"></div>
+```
+
+There is no class/style object interpretation, array handling, merging, or special directive syntax. Their update behavior is the same ordinary attribute replacement policy used for other such attributes.
+
+Use `:hidden` for visibility and explicit property bindings with event handlers for form input.
+
+### Events
+
+```html
+<input :value="draft" @input="updateDraft">
+<button :data-id="item.id" @click="remove">Remove</button>
+```
+
+- The binding value is a method name, not an expression or call.
+- The method comes from the app configuration.
+- Register ordinary DOM event handlers with `addEventListener`.
+- Pass the normal DOM event, without injected arguments or loop context.
+- Use bound attributes when a handler needs item-specific information.
+- Do not introduce special method `this` semantics.
+
+```js
+remove(event) {
+  const id = event.currentTarget.dataset.id;
+}
+```
+
+Event names are lowercase, matching HTML attribute-name normalization. Case-sensitive custom event names are outside the initial scope.
+
+Event modifiers, delegated events, and dynamic event names are not part of the initial design.
+
+## Marker syntax
+
+Text bindings and structural directives use processing-instruction-shaped HTML:
+
+```html
+<?bind path>
+
+<?if path>
+<?else if path>
+<?else>
+<?endif>
+
+<?each path as item, index (item.id)>
+<?else>
+<?endeach>
+```
+
+Use `>` as the canonical terminator. HTML also permits `?>`; the runtime should normalize either representation.
+
+The marker target identifies the operation. The remaining instruction data is parsed by the framework, not as JavaScript and not as pseudo-attributes. `bind` accepts one path and does not participate in the structural block stack.
+
+HTML processing instruction targets must start with an ASCII letter or underscore; subsequent characters may also include digits and hyphens. `bind` is valid; punctuation-only shorthand such as `<?: path>` is not a valid processing instruction and is not supported.
+
+Use `endif` and `endeach` rather than a generic `end`. Native streaming's range matcher recognizes nested native `start`/`end` markers, not framework `if`/`each` blocks; reusing `end` could terminate a native range prematurely. Leave `start`, `end`, and `marker` to [native streaming](https://html.spec.whatwg.org/multipage/scripting.html#the-template-element).
+
+Slash closers such as `<?/each>` are not used because `/` cannot begin an HTML processing-instruction target.
+
+### Conditions
+
+```html
+<?if loading>
+  <p>Loading…</p>
+<?else if failed>
+  <p>Could not load content.</p>
+<?else>
+  <p>Ready.</p>
+<?endif>
+```
+
+- Conditions accept paths and use JavaScript truthiness.
+- Evaluate branches in order and render the first matching branch, or the final else branch.
+- If no branch matches and there is no else, render an empty region.
+- Switching branches disposes the previous branch's bindings, listeners, and nested regions.
+- Re-entering a removed branch creates fresh branch DOM.
+- App-level `onDestroy` callbacks do not run on branch removal.
+
+### Iteration
+
+Adapt [Svelte's each-header structure](https://svelte.dev/docs/svelte/each): a source followed by an item local, optional index, and optional parenthesized key. Keep those familiar scope and identity concepts, but restrict the source and key to paths rather than JavaScript expressions:
+
+```html
+<?each items as item>
+<?each items as item, index>
+<?each items as item (item.id)>
+<?each items as item, index (item.id)>
+```
+
+- The source is a path.
+- Only arrays are iterated.
+- Empty arrays, missing values, null, and non-arrays produce zero iterations.
+- The item name is a local binding.
+- The optional index is zero-based and updates after insertion, removal, or reordering.
+- Nested loops have independent lexical scopes.
+- The optional parenthesized key is a path, not a call.
+- An iteration can contain any number of sibling nodes without an additional wrapper.
+
+Not included: destructuring, rest patterns, item-less loops, arbitrary key expressions, or iteration over general iterables/array-like objects.
+
+### Empty-list branch
+
+```html
+<?each items as item (item.id)>
+  <h2><?bind item.name></h2>
+  <p><?bind item.description></p>
+<?else>
+  <p>Nothing here.</p>
+<?endeach>
+```
+
+The else branch renders whenever the source produces zero iterations, including non-array sources. Item and index locals are not in scope in that branch.
+
+### Keys and DOM identity
+
+- Without a key, use positional identity: reuse iteration DOM by array position.
+- With a key, preserve each item's DOM identity across reorderings.
+- Keys must be unique within their loop and stable across updates. Strings and numbers are the recommended key types.
+- Diagnose duplicate keys.
+- An existing keyed iteration must read a replacement item object and its current index without recreating its DOM.
+- Each iteration owns a DOM range, including iterations that currently render no visible nodes.
+
+Positional rendering is suitable for simple lists, but it does not preserve item-specific DOM state across insertion, deletion, or reordering. Stable keys are recommended for mutable lists and form controls.
+
+DOM identity does not by itself guarantee preservation of browser-managed state during moves. Supported environments and state-preservation guarantees remain to be finalized; see [runtime notes](RUNTIME-NOTES.md#keyed-dom-movement).
+
+## Parsing and structural validation
+
+Parse and validate the source template before attaching reactive effects.
+
+- Use a block stack to associate nested openers, branch separators, and closers.
+- Reject missing, extra, or mismatched closers.
+- Reject duplicate else branches, branches after else, and `else if` inside an each block.
+- Require a block's opener, branch separators, and closer to share a DOM parent.
+- Permit whole elements and nested blocks inside a region, but not blocks crossing element boundaries.
+- Whitespace and comments are ordinary content, not obstacles to marker association.
+- Treat nested `template` elements as inert boundaries: do not traverse or compile their contents, validate their internal markers, or discover nested apps there.
+- Do not implicitly extend an unclosed framework block to the end of its parent.
+
+Expose structural validation failures as developer-facing diagnostics. In particular, warn when an opener, branch separator, or closer has a different DOM parent, explaining that implicit elements or omitted end tags may have changed the parsed structure. Include the app identity and relevant nodes/marker text where available, with actionable guidance such as adding an explicit `tbody` or closing `li` before the block closer. DOM parsing does not reliably preserve source line numbers, so diagnostics must not require them.
+
+Warnings must not trigger guessed structural repairs. An invalid template must fail validation before mounting or attaching effects; do not render a malformed block as if it were valid.
+
+The runtime sees the parsed DOM, not the original HTML source. [HTML parsing](https://html.spec.whatwg.org/multipage/parsing.html) can insert elements and imply end tags, changing marker placement before the framework sees it. A block that appears balanced in source may therefore cross DOM parents. Author explicit structural containers and closing tags; validate the resulting DOM rather than guessing the intended source structure.
+
+For example:
+
+```html
+<table>
+  <tbody>
+    <?each rows as row (row.id)>
+      <tr><td><?bind row.name></td></tr>
+    <?endeach>
+  </tbody>
+</table>
+```
+
+Markers are unsupported in text-parsing contexts such as `script`, `style`, `textarea`, and `title`, where marker-looking source does not become an instruction node.
+
+Structural nesting determines evaluation order.
+
+## Lifecycle and ownership
+
+- Framework-created effects, listeners, and nested ranges belong to their rendered scope.
+- Removing a conditional branch or loop iteration disposes that scope.
+- Calling the definition handle's `destroy()` destroys all of its mounted instances. Each instance disposes its scopes, removes its rendered DOM, and releases framework references to instance state.
+- `onDestroy(callback)` is importable and registers app-level cleanup during synchronous factory execution.
+- Calling it outside an active factory is an error.
+- Registered callbacks run once when the app is destroyed.
+- Destruction is idempotent; one failing cleanup must not prevent the others from running.
+- Signals themselves do not require disposal: unreachable signals are garbage-collected.
+- User-created effects, subscriptions, timers, and other external resources need explicit cleanup. Merely creating them inside the factory does not automatically make them framework-owned.
+
+Cleanup callback order and error-reporting policy remain implementation details to specify.
+
+## Browser compatibility and native streaming
+
+The framework must recognize both:
+
+1. Native `ProcessingInstruction` nodes, using their target and data.
+2. The comment representation produced by browsers without HTML processing instruction support.
+
+Both representations have identical framework semantics, including for `bind`. Normalize native PI target/data and legacy comment framing into the same instruction representation before validating operands or compiling bindings.
+
+For example, `<?bind user.name>` produces native target `bind` with data `user.name`, or legacy comment data `?bind user.name`. With the optional `?>` terminator, legacy comment data includes a final `?`; remove that framing character during normalization.
+
+Framework keywords are lowercase; recognize exact marker prefixes and leave unrelated comments unchanged. Comments matching framework marker syntax, such as `<!--?bind user.name-->`, are reserved for framework instructions in every browser because their source origin cannot be distinguished in legacy DOMs.
+
+Instruction data is literal: HTML character references in paths are not decoded. Do not depend on processing-instruction pseudo-attribute APIs for path operands or each headers.
+
+No native streaming support or streaming polyfill is required. Applications using native out-of-order streaming need their own browser-support policy.
+
+Build tools, HTML minifiers, and sanitizers must preserve framework markers, including their legacy comment representation. Parsing/serialization round-trips need tests in both native and fallback environments. The compatibility research snapshot lives in [runtime notes](RUNTIME-NOTES.md#compatibility-research-and-tests).
+
+## Safety boundaries
+
+- `<?bind path>` inserts text, not executable HTML.
+- Template resolution does not evaluate arbitrary JavaScript.
+- Path resolution must prevent prototype traversal through dangerous names; the exact property-access policy needs to be specified.
+- Attribute binding is not a general sanitizer for untrusted URLs or content.
+- Trusted application templates are the initial authoring model.
+
+## Explicit non-goals for the initial version
+
+- Arbitrary JavaScript expressions in templates.
+- Mustache interpolation, shorthand text-binding aliases, or raw-HTML binding instructions.
+- Framework computed-property declarations or deep reactive proxies.
+- `v-model`, `v-show`, or special class/style directives.
+- Attribute-based structural directives alongside marker equivalents.
+- Components, transitions, hydration, or an SSR/streaming engine.
+- General iterable support or full Svelte/Vue template compatibility.
+- Direct SVG bindings or SVG-specific attribute/property support.
+- Automatic mounting of later-inserted templates or compilation/discovery inside nested templates.
+- Arbitrary DOM-property bindings or DOM-replacing bindings such as `textContent`, `innerHTML`, and `outerHTML`.
+
+## Remaining implementation decisions
+
+These do not change the agreed authoring model:
+
+1. Final template marker, duplicate-definition handling, and any future explicit remount behavior. Initial mounting is immediate; the definition handle's `destroy()` destroys all owned instances.
+2. Exact native form-property allowlist and attribute behavior table, retaining ordinary class/style semantics and excluding DOM-replacing bindings.
+3. `moveBefore()` browser requirements and fallback guarantees.
+4. Exact path identifier grammar, allowed property access, and diagnostics for invalid paths/missing methods.
+5. Scheduling/batching semantics for DOM effects and a way to await completed DOM updates if needed.
+6. Cleanup ordering and error reporting, including failed factory/mount cleanup.
+7. Marker compatibility tests across tables, selects, serialization, minifiers, and browsers with/without native PI support. Direct SVG support is deferred.
+
+Implementation guidance is collected in [runtime notes](RUNTIME-NOTES.md).
+
+## Research references
+
+Sources informing the marker syntax, parsed-DOM constraints, iteration syntax, and DOM identity decisions:
+
+- [HTML: processing instruction syntax](https://html.spec.whatwg.org/multipage/syntax.html#processing-instructions)
+- [HTML: template elements and native marker matching](https://html.spec.whatwg.org/multipage/scripting.html#the-template-element)
+- [HTML: parsing](https://html.spec.whatwg.org/multipage/parsing.html)
+- [DOM: ProcessingInstruction](https://dom.spec.whatwg.org/#interface-processinginstruction)
+- [DOM: moveBefore](https://dom.spec.whatwg.org/#dom-parentnode-movebefore)
+- [Svelte: each blocks](https://svelte.dev/docs/svelte/each)
+- [Chrome: Out-of-Order HTML Streaming](https://developer.chrome.com/docs/modern-web-guidance/guides/performance/out-of-order-html-streaming)
+
+Browser compatibility research sources are retained with the snapshot in [runtime notes](RUNTIME-NOTES.md#compatibility-research-and-tests).
