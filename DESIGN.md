@@ -215,6 +215,8 @@ Use `:hidden` for visibility and explicit property bindings with event handlers 
 
 ### Events
 
+The `@` prefix declares callbacks. Names represent ordinary DOM events except for the reserved lifecycle callback `@ref`, described below.
+
 ```html
 <input :value="draft" @input="updateDraft">
 <button :data-id="item.id" @click="remove">Remove</button>
@@ -235,7 +237,48 @@ remove(event) {
 
 Event names are lowercase, matching HTML attribute-name normalization. Case-sensitive custom event names are outside the initial scope.
 
-Event modifiers, delegated events, and dynamic event names are not part of the initial design.
+Event modifiers, delegated events, and dynamic event names are not part of the initial design. A custom DOM event named `ref` cannot be bound with `@ref`; that name is reserved for element refs.
+
+### Element refs
+
+```html
+<input @ref="attachInput" :value="draft" @input="updateDraft">
+```
+
+```js
+defineApp('editor', () => {
+  const draft = signal('');
+
+  return {
+    draft,
+
+    attachInput(element) {
+      element.focus();
+      const observer = new ResizeObserver(() => {
+        // Measure the element.
+      });
+      observer.observe(element);
+      return () => observer.disconnect();
+    },
+
+    updateDraft(event) {
+      draft.value = event.currentTarget.value;
+    },
+  };
+});
+```
+
+- `@ref` names a fixed app method, not an expression, loop-local callback, or dynamically resolved handler.
+- Unlike event callbacks, the method receives the actual element, not an event. No framework-specific `this` binding is introduced.
+- Invoke it after the rendered scope is inserted and its initial bindings and event listeners are installed.
+- Invoke it outside reactive dependency tracking. Signal reads inside the callback do not subscribe the ref or cause it to rerun.
+- The callback may return a cleanup function. That cleanup belongs to the element's rendered scope, not the app-level `onDestroy` registry.
+- Run cleanup once before the element's DOM is removed, whether through branch removal, iteration removal, or app destruction.
+- Re-entering a removed branch invokes refs again with fresh elements.
+- Reordering a retained keyed iteration does not clean up or reinvoke its refs. Updating bindings or replacing the item object for a retained iteration does not reinvoke them either.
+- Refs do not provide implicit element storage, ref objects, or collections. Use ordinary JavaScript closures when another handler needs access to an element.
+
+Relative invocation order among multiple refs and cleanup/error behavior during failed mounts remain implementation decisions.
 
 ## Marker syntax
 
@@ -368,7 +411,7 @@ Structural nesting determines evaluation order.
 
 ## Lifecycle and ownership
 
-- Framework-created effects, listeners, and nested ranges belong to their rendered scope.
+- Framework-created effects, listeners, ref cleanups, and nested ranges belong to their rendered scope.
 - Removing a conditional branch or loop iteration disposes that scope.
 - Calling the definition handle's `destroy()` destroys all of its mounted instances. Each instance disposes its scopes, removes its rendered DOM, and releases framework references to instance state.
 - `onDestroy(callback)` is importable and registers app-level cleanup during synchronous factory execution.
@@ -429,7 +472,7 @@ These do not change the agreed authoring model:
 3. `moveBefore()` browser requirements and fallback guarantees.
 4. Exact path identifier grammar, allowed property access, and diagnostics for invalid paths/missing methods.
 5. Scheduling/batching semantics for DOM effects and a way to await completed DOM updates if needed.
-6. Cleanup ordering and error reporting, including failed factory/mount cleanup.
+6. Cleanup ordering and error reporting, including failed factory/mount cleanup, plus relative invocation order among element refs.
 7. Marker compatibility tests across tables, selects, serialization, minifiers, and browsers with/without native PI support. Direct SVG support is deferred.
 
 Implementation guidance is collected in [runtime notes](RUNTIME-NOTES.md).
