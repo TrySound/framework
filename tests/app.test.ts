@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { defineApp, onDestroy } from "./app";
+import { defineApp, onDestroy } from "../src/app";
 
 describe("app lifecycle", () => {
   let host: HTMLDivElement;
@@ -61,18 +61,6 @@ describe("app lifecycle", () => {
       expect(
         [...host.children].filter((node) => node !== template).map((node) => node.tagName),
       ).toEqual(["HEADER", "P", "SPAN", "FOOTER"]);
-    });
-
-    it("mounts raw template content without interpreting bindings or markers", () => {
-      host.innerHTML = '<template data-app="raw"><p :title="title"><?bind title></p></template>';
-      const source = host.querySelector("template")!.content.querySelector("p")!;
-
-      const definition = define("raw", () => ({ title: "Not rendered" }));
-      const rendered = host.querySelector("p")!;
-
-      expect(rendered.isEqualNode(source)).toBe(true);
-      definition.destroy();
-      expect(host.querySelector("p")).toBeNull();
     });
 
     it("warns and skips the factory when no matching template exists", () => {

@@ -1,3 +1,5 @@
+import { bindText } from "./bindings";
+
 type Cleanup = () => void;
 
 let currentCleanups: Cleanup[] | null = null;
@@ -6,6 +8,7 @@ export const defineApp = (name: string, factory: () => unknown) => {
   const cleanups: Cleanup[] = [];
   let nodes: ChildNode[] = [];
   let destroyed = false;
+  let disposeBindings: Cleanup | undefined;
 
   const destroy = () => {
     if (destroyed) {
@@ -19,6 +22,8 @@ export const defineApp = (name: string, factory: () => unknown) => {
         cleanup();
       }
     } finally {
+      disposeBindings?.();
+      disposeBindings = undefined;
       cleanups.splice(0);
 
       for (const node of nodes) {
@@ -39,14 +44,16 @@ export const defineApp = (name: string, factory: () => unknown) => {
   }
 
   currentCleanups = cleanups;
+  let app: unknown;
 
   try {
-    factory();
+    app = factory();
   } finally {
     currentCleanups = null;
   }
 
   const fragment = template.content.cloneNode(true) as DocumentFragment;
+  disposeBindings = bindText(fragment, app);
   nodes = [...fragment.childNodes];
   template.after(fragment);
 

@@ -4,6 +4,9 @@
     "name": "framework",
     "version": "1.0.0",
     "specs": {
+      "dependencies": {
+        "@preact/signals-core": "^1.15.0"
+      },
       "devDependencies": {
         "@vitest/browser-playwright": "^5.1.2",
         "oxfmt": "^0.84.0",
@@ -13,6 +16,7 @@
       }
     },
     "dependencies": {
+      "@preact/signals-core": "1.15.0",
       "@vitest/browser-playwright": "5.1.2",
       "oxfmt": "0.84.0",
       "playwright": "1.66.1",
@@ -237,6 +241,9 @@
     },
     "@polka/url@1.0.0-next.29": {
       "integrity": "sha512-wwQAWhWSuHaag8c4q/KN/vCoeOJYshAIvMQwD4GpSb3OiZklFfvAgmj0VCBBImRpuF/aFgIRzllXlVX93Jevww=="
+    },
+    "@preact/signals-core@1.15.0": {
+      "integrity": "sha512-iYhZ8rLdxFjzrBhQol4fKeSgYUJzjVEqeYeIJdT6EbcFSOpbMtA6org/SdJ2mBxVqvRJVdRD67SH+kKGpNTlMg=="
     },
     "@rolldown/binding-android-arm-eabi@1.5.1": {
       "integrity": "sha512-ZGJ1GJMeVhFHiNbnHbct7YzanG2lBXfP1hiKVck278QOe2jQhPttXQ+euA1UbwrR9QgL057bMzJZVICpFnbXAQ==",

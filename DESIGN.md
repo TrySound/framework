@@ -1,6 +1,6 @@
 # Reactive template framework — design
 
-Status: agreed design direction; not yet implemented.
+Status: app mounting, destruction, and signal-backed text bindings implemented; other features remain design direction.
 
 ## Purpose
 
@@ -446,7 +446,7 @@ Build tools, HTML minifiers, and sanitizers must preserve framework markers, inc
 
 - `<?bind path>` inserts text, not executable HTML.
 - Template resolution does not evaluate arbitrary JavaScript.
-- Path resolution must prevent prototype traversal through dangerous names; the exact property-access policy needs to be specified.
+- Paths use ASCII identifiers (`[$A-Z_a-z][$\w]*`) separated by dots. Resolution reads own properties only; `__proto__`, `prototype`, and `constructor` are forbidden anywhere in a path. Invalid text-binding paths log a warning and remain inert.
 - Attribute binding is not a general sanitizer for untrusted URLs or content.
 - Trusted application templates are the initial authoring model.
 
@@ -470,7 +470,7 @@ These do not change the agreed authoring model:
 1. Final template marker, duplicate-definition handling, and any future explicit remount behavior. Initial mounting is immediate; the handle's `destroy()` destroys its single owned instance.
 2. Exact native form-property allowlist and attribute behavior table, retaining ordinary class/style semantics and excluding DOM-replacing bindings.
 3. `moveBefore()` browser requirements and fallback guarantees.
-4. Exact path identifier grammar, allowed property access, and diagnostics for invalid paths/missing methods.
+4. Missing-method diagnostics. Text-binding paths use the grammar and own-property policy specified under Safety boundaries.
 5. Scheduling/batching semantics for DOM effects and a way to await completed DOM updates if needed.
 6. Cleanup ordering and error reporting, including failed factory/mount cleanup, plus relative invocation order among element refs.
 7. Marker compatibility tests across tables, selects, serialization, minifiers, and browsers with/without native PI support. Direct SVG support is deferred.
