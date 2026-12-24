@@ -5,16 +5,32 @@
   "type": "module",
   "main": "./lib/framework.js",
   "scripts": {
+    "size": "size-limit",
     "test": "vitest run",
     "test:install": "playwright install chromium"
   },
+  "size-limit": [
+    {
+      "name": "defineApp (minified + Brotli)",
+      "path": "src/app.ts",
+      "import": "{ defineApp }"
+    },
+    {
+      "name": "defineApp (minified)",
+      "path": "src/app.ts",
+      "import": "{ defineApp }",
+      "brotli": false
+    }
+  ],
   "dependencies": {
     "@preact/signals-core": "^1.15.0"
   },
   "devDependencies": {
+    "@size-limit/preset-small-lib": "^14.3.0",
     "@vitest/browser-playwright": "^5.1.2",
     "oxfmt": "^0.84.0",
     "playwright": "^1.66.1",
+    "size-limit": "^14.3.0",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"
   }
