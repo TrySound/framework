@@ -22,7 +22,7 @@ The framework requires no build step. Its defining constraint is that template v
 
 ## Example
 
-`defineApp(name, factory)` immediately mounts existing matching templates and returns a definition handle with `destroy()`. The template marker below, `data-app`, is the working spelling.
+`defineApp(name, factory)` immediately mounts the uniquely named matching template and returns a handle with `destroy()`. The template marker below, `data-app`, is the working spelling.
 
 ```js
 import { signal } from '@preact/signals-core';
@@ -88,11 +88,11 @@ const app = defineApp('todos', () => {
 
 ## App definition and mounting
 
-- `defineApp(name, factory)` registers an app definition and immediately mounts matching templates already in the document.
+- `defineApp(name, factory)` immediately mounts the matching template already in the document. Multiple differently named apps may coexist; each app name must identify a unique template and be compatible with direct interpolation into a quoted CSS attribute selector. These are authoring requirements; the runtime uses `querySelector` without duplicate checks or name escaping.
 - Call it after the intended templates have been parsed into the document; it does not wait for DOM readiness.
 - Templates inserted later are not automatically discovered. No insertion observer is included initially.
-- Every matching template creates an independent app instance by invoking its factory.
-- The returned definition handle owns all instances mounted by that call. Its `destroy()` method destroys all of them.
+- The matching template creates one app instance by invoking its factory. With no match, log a warning with `console.warn` and do not invoke the factory.
+- The returned handle owns that instance. Its `destroy()` method destroys only that app.
 - Signals may be created inside the factory so they are instance-local.
 - The factory returns one object containing values, signals, and methods. There are no separate `state` and `methods` namespaces.
 - Methods use ordinary JavaScript closures. There is no framework-specific `this` binding.
@@ -103,7 +103,7 @@ const app = defineApp('todos', () => {
 
 ```js
 const app = defineApp('todos', factory);
-// Later, destroy every instance owned by this definition handle.
+// Later, destroy this app instance.
 app.destroy();
 ```
 
@@ -413,15 +413,15 @@ Structural nesting determines evaluation order.
 
 - Framework-created effects, listeners, ref cleanups, and nested ranges belong to their rendered scope.
 - Removing a conditional branch or loop iteration disposes that scope.
-- Calling the definition handle's `destroy()` destroys all of its mounted instances. Each instance disposes its scopes, removes its rendered DOM, and releases framework references to instance state.
+- Calling the app handle's `destroy()` disposes its scopes, removes its rendered DOM, and releases framework references to instance state. Other named apps are unaffected.
 - `onDestroy(callback)` is importable and registers app-level cleanup during synchronous factory execution.
-- Calling it outside an active factory is an error.
+- Calling it outside an active factory logs a helpful message with `console.error` and does not register the callback or throw.
 - Registered callbacks run once when the app is destroyed.
-- Destruction is idempotent; one failing cleanup must not prevent the others from running.
+- Destruction is idempotent. Cleanup callbacks must not throw: a thrown error propagates and stops subsequent callbacks, but rendered DOM is still removed.
 - Signals themselves do not require disposal: unreachable signals are garbage-collected.
 - User-created effects, subscriptions, timers, and other external resources need explicit cleanup. Merely creating them inside the factory does not automatically make them framework-owned.
 
-Cleanup callback order and error-reporting policy remain implementation details to specify.
+The initial implementation runs app cleanup callbacks in registration order without error aggregation. Failed factory/mount rollback is deferred; factories must clean up their own resources if initialization fails.
 
 ## Browser compatibility and native streaming
 
@@ -467,7 +467,7 @@ Build tools, HTML minifiers, and sanitizers must preserve framework markers, inc
 
 These do not change the agreed authoring model:
 
-1. Final template marker, duplicate-definition handling, and any future explicit remount behavior. Initial mounting is immediate; the definition handle's `destroy()` destroys all owned instances.
+1. Final template marker, duplicate-definition handling, and any future explicit remount behavior. Initial mounting is immediate; the handle's `destroy()` destroys its single owned instance.
 2. Exact native form-property allowlist and attribute behavior table, retaining ordinary class/style semantics and excluding DOM-replacing bindings.
 3. `moveBefore()` browser requirements and fallback guarantees.
 4. Exact path identifier grammar, allowed property access, and diagnostics for invalid paths/missing methods.
