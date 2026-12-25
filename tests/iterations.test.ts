@@ -51,6 +51,14 @@ describe("iteration blocks", () => {
     expect(host.textContent).toBe("outer:B");
   });
 
+  it("uses normal inherited lookup when selecting a loop scope", () => {
+    mount("<?each items as item><?bind constructor.name><?endeach>", {
+      items: [1],
+      constructor: { name: "App" },
+    });
+    expect(host.textContent).toBe("Object");
+  });
+
   it("allows the declared index as a key path", () => {
     const items = signal(["A", "B"]);
     mount("<?each items as item, index (index)><p><?bind item></p><?endeach>", { items });
@@ -239,14 +247,33 @@ describe("iteration blocks", () => {
     expect(host.textContent).toBe("EmptySafe");
   });
 
+  it.each(["__proto__", "prototype", "constructor"])("accepts %s aliases and keys", (name) => {
+    mount(
+      `<?each items as ${name}, index (${name}.${name})><?bind ${name}.${name}>:<?bind index>;<?endeach>` +
+        `<?each items as item, ${name}><?bind ${name}>;<?endeach>`,
+      { items: [{ [name]: "a" }, { [name]: "b" }] },
+    );
+    expect(host.textContent).toBe("a:0;b:1;0;1;");
+  });
+
+  it("reads literal source and key paths", () => {
+    mount("<?each items[0] as item (item.id + 1)><?bind item.name><?endeach>", {
+      "items[0]": [
+        { "id + 1": 1, name: "Ada" },
+        { "id + 1": 2, name: "Grace" },
+      ],
+    });
+    expect(host.textContent).toBe("AdaGrace");
+  });
+
+  it("reads an empty key path as an own property", () => {
+    mount("<?each items as item ()><?bind item><?endeach>", { items: ["Ada"], "": "key" });
+    expect(host.textContent).toBe("Ada");
+  });
+
   it.each([
     "<?each items><?endeach>",
     "<?each items as item, item><?endeach>",
-    "<?each items as constructor><?endeach>",
-    "<?each items as item, constructor><?endeach>",
-    "<?each items as item (item.constructor)><?endeach>",
-    "<?each items as item (item.id + 1)><?endeach>",
-    "<?each items as item ()><?endeach>",
     "<?each items as item><?else if visible><?endeach>",
     "<?each items as item><?else><?else><?endeach>",
     "<?each items as item><?endif>",

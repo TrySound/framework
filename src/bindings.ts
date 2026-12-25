@@ -1,18 +1,6 @@
 import { batch, effect, signal, Signal, untracked } from "@preact/signals-core";
 
-const pathPattern = /^[$A-Z_a-z][$\w]*(?:\.[$A-Z_a-z][$\w]*)*$/;
-const blockedNames = new Set(["__proto__", "prototype", "constructor"]);
-
-const parsePath = (instruction: string): string[] | undefined => {
-  const path = instruction.trim();
-  const segments = path.split(".");
-
-  if (!pathPattern.test(path) || segments.some((segment) => blockedNames.has(segment))) {
-    return undefined;
-  }
-
-  return segments;
-};
+const parsePath = (instruction: string): string[] => instruction.trim().split(".");
 
 type EachHeader = {
   source: string[];
@@ -31,12 +19,7 @@ const parseEach = (data: string): EachHeader | undefined => {
   const [, sourceText = "", item = "", index, keyText] = match;
   const source = parsePath(sourceText);
   const key = keyText === undefined ? undefined : parsePath(keyText);
-  if (
-    !source ||
-    blockedNames.has(item) ||
-    (index && (blockedNames.has(index) || index === item)) ||
-    (keyText !== undefined && !key)
-  ) {
+  if (index === item) {
     return undefined;
   }
 
@@ -46,14 +29,15 @@ const parseEach = (data: string): EachHeader | undefined => {
 type Scope = Record<string, unknown>;
 
 const resolve = (app: unknown, segments: string[], scopes: Scope[] = []) => {
-  let value = scopes.find((scope) => Object.hasOwn(scope, segments[0]!)) ?? app;
+  const [name = ""] = segments;
+  let value = scopes.find((scope) => name in scope) ?? app;
 
   for (const segment of segments) {
     if (value instanceof Signal) {
       value = value.value;
     }
 
-    if (value == null || !Object.hasOwn(value, segment)) {
+    if (value == null) {
       return undefined;
     }
 
@@ -92,7 +76,7 @@ type Branch = { condition: string[] | undefined; content: DocumentFragment };
 
 const invalid: (node: Node) => never = (node) => {
   throw new Error(
-    `Invalid block marker "${node.nodeValue}". Check paths, nesting, and shared parent; ` +
+    `Invalid block marker "${node.nodeValue}". Check nesting and shared parent; ` +
       "use explicit tbody and closing tags.",
   );
 };
@@ -108,7 +92,7 @@ type Iteration = {
 const bindEach = (
   start: Node,
   end: ChildNode,
-  branches: Branch[],
+  branches: [Branch, ...Branch[]],
   app: unknown,
   scopes: Scope[],
   { source: sourcePath, item: itemName, index: indexName, key: keyPath }: EachHeader,
@@ -167,7 +151,7 @@ const bindEach = (
                 [itemName]: localItem,
                 ...(indexName ? { [indexName]: localIndex } : {}),
               };
-              const fragment = branches[0]!.content.cloneNode(true) as DocumentFragment;
+              const fragment = branches[0].content.cloneNode(true) as DocumentFragment;
               const dispose = bindTemplate(fragment, app, [local, ...scopes]);
               row = {
                 start: document.createComment("?item"),
@@ -195,16 +179,16 @@ const bindEach = (
           }
           rows = next;
 
-          let anchor: Node = end;
+          let anchor: ChildNode = end;
           for (const row of [...rows.values()].reverse()) {
             if (row.end.nextSibling !== anchor) {
-              const parent = end.parentNode!;
+              const parent = end.parentNode;
               for (let node: Node | null = row.start; node;) {
                 const following: Node | null = node.nextSibling;
-                if (typeof parent.moveBefore === "function") {
+                if (typeof parent?.moveBefore === "function") {
                   parent.moveBefore(node, anchor);
                 } else {
-                  parent.insertBefore(node, anchor);
+                  anchor.before(node);
                 }
                 if (node === row.end) break;
                 node = following;
@@ -249,12 +233,12 @@ export const bindTemplate = (
         const header = kind === "each" ? parseEach(data) : undefined;
         const condition = kind === "if" ? parsePath(data) : undefined;
 
-        if (kind === "each" ? !header : !condition) {
+        if (kind === "each" && !header) {
           invalid(start);
         }
 
         let branch: Branch = { condition, content: document.createDocumentFragment() };
-        const branches = [branch];
+        const branches: [Branch, ...Branch[]] = [branch];
         const stack: string[] = [];
         let hasElse = false;
         let end = next;
@@ -281,10 +265,7 @@ export const bindTemplate = (
             // For "else if path", operand is "if path"; slice(3) removes "if ".
             const condition = operand ? parsePath(operand.slice(3)) : undefined;
 
-            if (
-              hasElse ||
-              (operand && (blockKind === "each" || !/^if\s/.test(operand) || !condition))
-            ) {
+            if (hasElse || (operand && (blockKind === "each" || !/^if\s/.test(operand)))) {
               invalid(end);
             }
 
@@ -350,17 +331,13 @@ export const bindTemplate = (
       } else if (kind === "bind") {
         const path = parsePath(data);
 
-        if (path) {
-          const text = document.createTextNode("");
-          parent.replaceChild(text, node);
-          disposers.push(
-            effect(() => {
-              text.data = String(resolve(app, path, scopes) ?? "");
-            }),
-          );
-        } else {
-          console.warn(`Invalid binding path "${data.trim()}". Use a dot-separated property path.`);
-        }
+        const text = document.createTextNode("");
+        parent.replaceChild(text, node);
+        disposers.push(
+          effect(() => {
+            text.data = String(resolve(app, path, scopes) ?? "");
+          }),
+        );
       } else if (kind === "else" || kind === "endif" || kind === "endeach") {
         invalid(node);
       } else if (node.nodeType === Node.ELEMENT_NODE && !(node instanceof HTMLTemplateElement)) {

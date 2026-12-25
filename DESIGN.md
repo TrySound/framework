@@ -124,7 +124,7 @@ Examples:
 
 A value is a dot-separated property path. The runtime:
 
-1. Resolves the root name from the nearest loop scope, then enclosing scopes, then the app object.
+1. Resolves the root name from the nearest loop scope containing it (including inherited properties), then enclosing scopes, then the app object.
 2. Automatically unwraps signals at the root and while traversing the path, including the final value.
 3. Stops safely when an intermediate value is null or undefined, yielding undefined.
 4. Uses the resolved value according to the binding type.
@@ -134,7 +134,7 @@ Consequences:
 - `user.profile.name` behaves like a null-safe property traversal.
 - A missing text value renders as empty text.
 - Loop locals can shadow outer names.
-- `todos.length` is valid; `todos.length > 0` is not.
+- `todos.length` reads the array length; `todos.length > 0` looks up a literal `length > 0` property rather than evaluating a comparison.
 - `<?bind path>` creates text, never raw HTML.
 
 Not supported:
@@ -447,7 +447,7 @@ Build tools, HTML minifiers, and sanitizers must preserve framework markers, inc
 
 - `<?bind path>` inserts text, not executable HTML.
 - Template resolution does not evaluate arbitrary JavaScript.
-- Paths use ASCII identifiers (`[$A-Z_a-z][$\w]*`) separated by dots. Resolution reads own properties only; `__proto__`, `prototype`, and `constructor` are forbidden anywhere in a path. Invalid text-binding paths log a warning and remain inert.
+- Paths are trimmed and split on dots, with each segment treated as a literal property name. Resolution uses normal JavaScript property lookup, including inherited properties and getters, without reserving property names or validating path syntax. Missing paths resolve to `undefined`; expressions and bracket notation are not evaluated. Path diagnostics belong in tooling, not the runtime.
 - Attribute binding is not a general sanitizer for untrusted URLs or content.
 - Trusted application templates are the initial authoring model.
 
@@ -471,7 +471,7 @@ These do not change the agreed authoring model:
 1. Final template marker, duplicate-definition handling, and any future explicit remount behavior. Initial mounting is immediate; the handle's `destroy()` destroys its single owned instance.
 2. Exact native form-property allowlist and attribute behavior table, retaining ordinary class/style semantics and excluding DOM-replacing bindings.
 3. `moveBefore()` browser requirements and fallback guarantees.
-4. Missing-method diagnostics. Text-binding paths use the grammar and own-property policy specified under Safety boundaries.
+4. Missing-method diagnostics. Text-binding paths use the literal lookup behavior specified under Safety boundaries.
 5. Scheduling/batching semantics for DOM effects and a way to await completed DOM updates if needed.
 6. Cleanup ordering and error reporting, including failed factory/mount cleanup, plus relative invocation order among element refs.
 7. Marker compatibility tests across tables, selects, serialization, minifiers, and browsers with/without native PI support. Direct SVG support is deferred.

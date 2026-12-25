@@ -217,32 +217,44 @@ describe("conditional blocks", () => {
     expect([...host.childNodes].some((node) => node.nodeValue === "?iffy value")).toBe(true);
   });
 
-  it.each([
-    "<?if count + 1><?endif>",
-    "<?if user.constructor><?endif>",
-    "<?if inner><?else><?else><?endif>",
-    "<div><?else></div>",
-    "<div><?if inner></div>",
-  ])("checks inactive nested content only when activated: %s", (content) => {
-    const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const visible = signal(false);
-    mount(`<?if visible>${content}<?else><p>Safe</p><?endif>`, { visible, inner: true });
-    expect(host.textContent).toBe("Safe");
-    expect(warning).not.toHaveBeenCalled();
-
-    expect(() => {
-      visible.value = true;
-    }).toThrow("Invalid block marker");
-    expect(host.textContent).toBe("");
-    visible.value = false;
-    expect(host.textContent).toBe("Safe");
-
-    assert(app);
-    app.destroy();
-    expect(() => {
-      visible.value = true;
-    }).not.toThrow();
+  it.each(["__proto__", "prototype", "constructor"])("accepts own %s conditions", (name) => {
+    mount(`<?if user.${name}>Yes<?else>No<?endif>`, { user: { [name]: true } });
+    expect(host.textContent).toBe("Yes");
   });
+
+  it.each(["count + 1", "user[0]", "!visible", ""])("reads literal condition %s", (path) => {
+    mount(`<?if ${path}>Yes<?else>No<?endif>`, { [path]: true });
+    expect(host.textContent).toBe("Yes");
+  });
+
+  it("reads literal else-if paths", () => {
+    mount("<?if visible>No<?else if count + 1>Yes<?endif>", { "count + 1": true });
+    expect(host.textContent).toBe("Yes");
+  });
+
+  it.each(["<?if inner><?else><?else><?endif>", "<div><?else></div>", "<div><?if inner></div>"])(
+    "checks inactive nested content only when activated: %s",
+    (content) => {
+      const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const visible = signal(false);
+      mount(`<?if visible>${content}<?else><p>Safe</p><?endif>`, { visible, inner: true });
+      expect(host.textContent).toBe("Safe");
+      expect(warning).not.toHaveBeenCalled();
+
+      expect(() => {
+        visible.value = true;
+      }).toThrow("Invalid block marker");
+      expect(host.textContent).toBe("");
+      visible.value = false;
+      expect(host.textContent).toBe("Safe");
+
+      assert(app);
+      app.destroy();
+      expect(() => {
+        visible.value = true;
+      }).not.toThrow();
+    },
+  );
 
   it("disposes effects created before a branch fails to bind", () => {
     const visible = signal(false);
@@ -302,8 +314,6 @@ describe("conditional blocks", () => {
     "<?if visible><div><?endif></div>",
     "<div><?if visible></div><?endif>",
     "<?if visible><?else><?if other><?endif>",
-    "<?if user.constructor><?endif>",
-    "<?if !visible><?endif>",
     "<?if visible><table><?if visible><tbody><tr><td>Cell</td></tr><?endif></tbody></table><?endif>",
   ])("rejects malformed active structure without mounting: %s", (html) => {
     const warning = vi.spyOn(console, "warn").mockImplementation(() => {});

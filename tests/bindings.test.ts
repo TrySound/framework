@@ -121,21 +121,54 @@ describe("text bindings", () => {
     expect(host.querySelector("textarea")?.value).toBe("<?bind name>");
   });
 
-  it("does not traverse inherited properties", () => {
+  it("traverses inherited properties", () => {
     const user = Object.create({ name: "Inherited" });
     mount("<p><?bind user.name></p>", { user });
-    expect(host.querySelector("p")?.textContent).toBe("");
+    expect(host.querySelector("p")?.textContent).toBe("Inherited");
   });
 
-  it.each(["count + 1", "user[0]", "user.constructor", "__proto__.name", "user.prototype"])(
-    "warns and skips invalid or unsafe path %s",
+  it("reads inherited getters and unwraps their signals", () => {
+    const name = signal("Ada");
+    const user = Object.create({
+      get name() {
+        return name;
+      },
+    });
+    mount("<p><?bind user.name></p>", { user });
+    expect(host.querySelector("p")?.textContent).toBe("Ada");
+    name.value = "Grace";
+    expect(host.querySelector("p")?.textContent).toBe("Grace");
+  });
+
+  it("reads inherited root properties", () => {
+    mount("<p><?bind name></p>", Object.create({ name: "Ada" }));
+    expect(host.querySelector("p")?.textContent).toBe("Ada");
+  });
+
+  it.each(["__proto__", "prototype", "constructor"])("reads own property %s", (name) => {
+    mount(`<p><?bind user.${name}.name></p>`, { user: { [name]: { name: "Ada" } } });
+    expect(host.querySelector("p")?.textContent).toBe("Ada");
+  });
+
+  it.each(["__proto__.constructor.name", "constructor.name"])("reads inherited %s", (path) => {
+    mount(`<p><?bind user.${path}></p>`, { user: {} });
+    expect(host.querySelector("p")?.textContent).toBe("Object");
+  });
+
+  it.each(["count + 1", "user[0]", "first-name", "名前", "", "user..name"])(
+    "reads literal path %s without validation",
+    (path) => {
+      mount(`<p><?bind ${path}></p>`, { [path]: "Ada", user: { "": { name: "Ada" } } });
+      expect(host.querySelector("p")?.textContent).toBe("Ada");
+    },
+  );
+
+  it.each(["count + 1", "user[0]", "user..name"])(
+    "renders missing path %s as empty text",
     (path) => {
       const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
       mount(`<p><?bind ${path}></p>`, { count: 1, user: {} });
-
-      expect(warning).toHaveBeenCalledExactlyOnceWith(
-        expect.stringContaining("Invalid binding path"),
-      );
+      expect(warning).not.toHaveBeenCalled();
       expect(host.querySelector("p")?.textContent).toBe("");
     },
   );
