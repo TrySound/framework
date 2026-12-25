@@ -22,6 +22,12 @@ Bind children before parents so initial select values see bound options. Import 
 
 `npm run size` measures 3.41 kB Brotli and 9.30 kB minified, including Preact Signals, with native `role`/`popover` properties and nullish-to-null normalization. Capture/path defaults and optional-parent handling retain type safety without non-null assertions.
 
+## Event listener implementation
+
+Resolve each callback path once using the shared resolver during the existing element-attribute walk. Structural effects leave reactive tracking before binding their child scopes; attribute and text effects still track their own dependencies. Register function values directly with `addEventListener()`, without wrappers or extra effects. Handlers remain static for the element's lifetime, even when signals or retained loop locals change. Native event arguments and callback `this` behavior are unchanged. Each listener adds a matching `removeEventListener()` callback to its rendered scope's disposers, so branch/row removal, failed binding, and app destruction use the existing cleanup path. No delegation or new dependencies are needed. Leave `@ref` reserved for the future ref lifecycle.
+
+`npm run size` measures 3.44 kB Brotli and 9.49 kB minified, including Preact Signals, versus 3.41 kB and 9.30 kB before event listeners (approximately +30 bytes Brotli and +190 bytes minified).
+
 ## Conditional implementation and bundle cost
 
 Text bindings and conditions share one marker parser and path resolver. Import a deep clone of the template into the active document, invoke the app factory, then walk the clone to install bindings. Nested templates remain inert. Ordinary DOM does not get compiled into render functions.

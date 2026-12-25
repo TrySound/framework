@@ -1,6 +1,6 @@
 # Reactive template framework — design
 
-Status: app mounting, destruction, signal-backed text and attribute/property bindings, if/else-if/else blocks, and each blocks implemented; events and element refs remain design direction.
+Status: app mounting, destruction, signal-backed text and attribute/property bindings, if/else-if/else blocks, each blocks, and event listeners implemented; element refs remain design direction.
 
 ## Purpose
 
@@ -226,9 +226,10 @@ The `@` prefix declares callbacks. Names represent ordinary DOM events except fo
 <button :data-id="item.id" @click="remove">Remove</button>
 ```
 
-- The binding value is a method name, not an expression or call.
-- The method comes from the app configuration.
-- Register ordinary DOM event handlers with `addEventListener`.
+- The binding value is a path, not an expression or call (for example `@click="actions.remove"`).
+- Resolve it once when binding the element using the same path rules as attributes: nearest loop scope first, then the app object, with signal unwrapping and null-safe traversal. Resolution is untracked; handlers remain static for the element's lifetime, including retained loop rows. Missing or non-function values are ignored.
+- Register the resolved callback directly with `addEventListener`; ordinary DOM callback `this` behavior applies (the current element).
+- Remove event authoring attributes from the rendered clone, not the source template. Remove listeners when their rendered scope is disposed.
 - Pass the normal DOM event, without injected arguments or loop context.
 - Use bound attributes when a handler needs item-specific information.
 - Do not introduce special method `this` semantics.

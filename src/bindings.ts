@@ -350,14 +350,16 @@ export const bindTemplate = (
             return;
           }
 
-          clear();
-          active = selected;
+          untracked(() => {
+            clear();
+            active = selected;
 
-          if (selected) {
-            const fragment = selected.content.cloneNode(true) as DocumentFragment;
-            disposeBranch = bindTemplate(fragment, app, scopes);
-            closer.before(fragment);
-          }
+            if (selected) {
+              const fragment = selected.content.cloneNode(true) as DocumentFragment;
+              disposeBranch = bindTemplate(fragment, app, scopes);
+              closer.before(fragment);
+            }
+          });
         });
 
         disposers.push(() => {
@@ -381,14 +383,21 @@ export const bindTemplate = (
         const element = node as Element;
 
         for (const attribute of [...element.attributes]) {
-          if (!attribute.name.startsWith(":")) {
-            continue;
-          }
-
           const name = attribute.name.slice(1);
-          const path = parsePath(attribute.value);
-          element.removeAttributeNode(attribute);
-          disposers.push(effect(() => bindAttribute(element, name, resolve(app, path, scopes))));
+
+          if (attribute.name.startsWith(":")) {
+            const path = parsePath(attribute.value);
+            element.removeAttributeNode(attribute);
+            disposers.push(effect(() => bindAttribute(element, name, resolve(app, path, scopes))));
+          } else if (attribute.name.startsWith("@") && name !== "ref") {
+            const path = parsePath(attribute.value);
+            element.removeAttributeNode(attribute);
+            const handler = resolve(app, path, scopes);
+            if (typeof handler === "function") {
+              element.addEventListener(name, handler as EventListener);
+              disposers.push(() => element.removeEventListener(name, handler as EventListener));
+            }
+          }
         }
       }
 
