@@ -92,7 +92,7 @@ describe("text bindings", () => {
     template.content.append(document.createProcessingInstruction("bind", "count"));
     app = defineApp("binding-test", () => ({ count }));
 
-    expect(host.lastChild?.textContent).toBe("1");
+    expect(host.textContent).toBe("1");
   });
 
   it("normalizes legacy comments with either terminator and preserves unrelated comments", () => {

@@ -6,7 +6,8 @@ let currentCleanups: Cleanup[] | null = null;
 
 export const defineApp = (name: string, factory: () => unknown) => {
   const cleanups: Cleanup[] = [];
-  let nodes: ChildNode[] = [];
+  let start: Comment | undefined;
+  let end: Comment | undefined;
   let destroyed = false;
   let disposeBindings: Cleanup | undefined;
 
@@ -26,11 +27,14 @@ export const defineApp = (name: string, factory: () => unknown) => {
       disposeBindings = undefined;
       cleanups.splice(0);
 
-      for (const node of nodes) {
-        node.remove();
+      if (start && end) {
+        const range = document.createRange();
+        range.setStartBefore(start);
+        range.setEndAfter(end);
+        range.deleteContents();
+        start = undefined;
+        end = undefined;
       }
-
-      nodes = [];
     }
   };
 
@@ -62,7 +66,10 @@ export const defineApp = (name: string, factory: () => unknown) => {
     return { destroy };
   }
 
-  nodes = [...fragment.childNodes];
+  start = document.createComment(`?app ${name}`);
+  end = document.createComment("?endapp");
+  fragment.prepend(start);
+  fragment.append(end);
   template.after(fragment);
 
   return { destroy };

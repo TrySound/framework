@@ -98,7 +98,7 @@ const app = defineApp('todos', () => {
 - Methods use ordinary JavaScript closures. There is no framework-specific `this` binding.
 - The application source lives inside a marked `<template>`.
 - Rendered nodes mount into that template's parent at the template's position.
-- An instance owns its rendered nodes, not unrelated siblings or the entire parent.
+- An instance owns the DOM region between its runtime-generated `app` and `endapp` markers, not siblings outside that region or the entire parent. Nodes inserted or replaced inside the region belong to it and are removed on destruction. The markers themselves must remain in place until destruction.
 - The source template is retained separately from the rendered instance.
 
 ```js

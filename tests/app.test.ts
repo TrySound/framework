@@ -64,6 +64,25 @@ describe("app lifecycle", () => {
       ).toEqual(["HEADER", "P", "SPAN", "FOOTER"]);
     });
 
+    it("encloses rendered content in named app markers", () => {
+      host.innerHTML = '<template data-app="counter"><p>Counter</p></template>';
+      const template = host.querySelector("template");
+      assert(template);
+
+      define("counter", () => ({}));
+
+      const start = template.nextSibling;
+      const end = host.lastChild;
+      assert(start);
+      assert(end);
+      expect(start.nodeType).toBe(Node.COMMENT_NODE);
+      expect(start.nodeValue).toBe("?app counter");
+      expect(end.nodeType).toBe(Node.COMMENT_NODE);
+      expect(end.nodeValue).toBe("?endapp");
+      expect(start.nextSibling).toBe(host.querySelector("p"));
+      expect(end.previousSibling).toBe(host.querySelector("p"));
+    });
+
     it("warns and skips the factory when no matching template exists", () => {
       const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
       const factory = vi.fn(() => ({}));
@@ -119,6 +138,69 @@ describe("app lifecycle", () => {
       expect(unrelated.isConnected).toBe(true);
       expect([...host.querySelectorAll("template")]).toEqual(templates);
       expect(templates[0]?.content.querySelector("p")?.textContent).toBe("One");
+    });
+
+    it("removes current content after the initial root nodes are replaced", () => {
+      host.innerHTML = '<template data-app="counter"><p>Initial</p></template>';
+      const template = host.querySelector("template");
+      assert(template);
+      const definition = define("counter", () => ({}));
+      const replacement = document.createElement("article");
+      replacement.textContent = "Replacement";
+      const text = document.createTextNode("Added text");
+      const paragraph = host.querySelector("p");
+      assert(paragraph);
+      paragraph.replaceWith(replacement, text);
+
+      definition.destroy();
+
+      expect([...host.childNodes]).toEqual([template]);
+      expect(replacement.isConnected).toBe(false);
+      expect(text.isConnected).toBe(false);
+    });
+
+    it("preserves nodes inserted immediately outside either boundary", () => {
+      host.innerHTML = '<template data-app="counter"><p>Owned</p></template>';
+      const template = host.querySelector("template");
+      assert(template);
+      const definition = define("counter", () => ({}));
+      const start = template.nextSibling;
+      const end = host.lastChild;
+      assert(start);
+      assert(end);
+      const before = document.createElement("header");
+      const after = document.createElement("footer");
+      start.before(before);
+      end.after(after);
+
+      definition.destroy();
+
+      expect([...host.childNodes]).toEqual([template, before, after]);
+    });
+
+    it("removes the owned range even if the source template was removed", () => {
+      host.innerHTML = '<template data-app="counter"><p>Owned</p></template>';
+      const definition = define("counter", () => ({}));
+      const template = host.querySelector("template");
+      assert(template);
+      template.remove();
+
+      definition.destroy();
+
+      expect(host.childNodes).toHaveLength(0);
+    });
+
+    it("removes both markers for an empty app", () => {
+      host.innerHTML = '<template data-app="counter"></template>';
+      const template = host.querySelector("template");
+      assert(template);
+      const definition = define("counter", () => ({}));
+      expect(host.childNodes).toHaveLength(3);
+
+      definition.destroy();
+      definition.destroy();
+
+      expect([...host.childNodes]).toEqual([template]);
     });
 
     it("runs every cleanup exactly once, even after repeated destruction", () => {

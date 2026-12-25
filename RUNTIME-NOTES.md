@@ -2,6 +2,14 @@
 
 Implementation guidance supporting [the design contract](DESIGN.md). These notes do not resolve the contract's remaining implementation decisions.
 
+## App DOM ownership
+
+Enclose rendered content in runtime-owned `app` / `endapp` markers. Generate them in the legacy comment representation (`<!--?app name-->` and `<!--?endapp-->`); this works independently of native HTML processing-instruction parsing. The opener includes the app name for diagnostics only. These are internal boundaries, not additional authoring syntax or parser instructions.
+
+Retain only the two marker references, not a snapshot of rendered nodes. On destruction, dispose bindings first, then use a native DOM `Range` from before the opener to after the closer and call `deleteContents()`. This removes the current content and both markers, including nodes inserted since mounting, without retaining detached initial DOM or searching for matching marker names. Siblings outside the markers are preserved, and removing the source template does not affect ownership. Do not remove or move the boundary markers independently.
+
+Measured with `npm run size` (including Preact Signals): app boundaries change the text-binding baseline from 2.10 to 2.16 kB Brotli, and 5.91 to 6.07 kB minified.
+
 ## Text binding implementation
 
 While binding a cloned template, replace a recognized `bind` instruction with a text node. A framework-owned effect updates that node's data when its dependencies change. Keep the text node as the stable update target; no separate binding marker or node replacement is needed for subsequent updates.
@@ -14,7 +22,7 @@ Each conditional retains its opener and closer as region anchors, one selection 
 
 Check structure during branch extraction using sibling-marker depth, without a separate validation pass or block stack. Ignore unused data after `endif`; strict closing-marker syntax diagnostics belong in the future static compiler. Check paths with `parsePath()` as scopes are bound. Inactive nested content is checked on activation, except for sibling-marker balance needed to find the enclosing closer. Initial binding failures dispose earlier effects and run app cleanups without mounting; failures during a reactive update dispose the failed scope's effects and propagate to the caller, leaving that region empty.
 
-Measured with `npm run size` (including Preact Signals):
+Historical measurements before app-range ownership, using `npm run size` (including Preact Signals):
 
 | `defineApp` bundle | Text only, before conditions | Eager validation | On-demand checks |
 | --- | ---: | ---: | ---: |
@@ -22,6 +30,8 @@ Measured with `npm run size` (including Preact Signals):
 | Minified | 5.91 kB | 7.28 kB | 6.99 kB |
 
 On-demand checks save approximately 70 bytes compressed and 290 bytes minified versus eager validation. The integrated conditional implementation adds approximately 430 bytes compressed over text-only bindings, with no new dependencies or expression evaluator. These are measurements, not size limits.
+
+With both on-demand conditional checks and app-range ownership, the combined runtime measures 2,585 bytes Brotli and 7,149 bytes minified.
 
 ## Keyed DOM movement
 
