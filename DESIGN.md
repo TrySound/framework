@@ -1,6 +1,6 @@
 # Reactive template framework — design
 
-Status: app mounting, destruction, and signal-backed text bindings implemented; other features remain design direction.
+Status: app mounting, destruction, signal-backed text bindings, and if/else-if/else blocks implemented; other features remain design direction.
 
 ## Purpose
 
@@ -376,10 +376,11 @@ DOM identity does not by itself guarantee preservation of browser-managed state 
 
 ## Parsing and structural validation
 
-Parse and validate the source template before attaching reactive effects.
+Check structural markers while binding each rendered scope; there is no separate whole-template validation pass. Extract a conditional's branches before creating its selection effect. Inactive branch contents are checked only when activated, though their same-parent opener/closer markers must still balance for the enclosing scan to succeed.
 
-- Use a block stack to associate nested openers, branch separators, and closers.
+- Track sibling-marker depth to associate nested openers, branch separators, and closers.
 - Reject missing, extra, or mismatched closers.
+- Ignore unused data after `endif` at runtime; strict authoring-syntax diagnostics belong in the future static compiler.
 - Reject duplicate else branches, branches after else, and `else if` inside an each block.
 - Require a block's opener, branch separators, and closer to share a DOM parent.
 - Permit whole elements and nested blocks inside a region, but not blocks crossing element boundaries.
@@ -387,9 +388,9 @@ Parse and validate the source template before attaching reactive effects.
 - Treat nested `template` elements as inert boundaries: do not traverse or compile their contents, validate their internal markers, or discover nested apps there.
 - Do not implicitly extend an unclosed framework block to the end of its parent.
 
-Expose structural validation failures as developer-facing diagnostics. In particular, warn when an opener, branch separator, or closer has a different DOM parent, explaining that implicit elements or omitted end tags may have changed the parsed structure. Include the app identity and relevant nodes/marker text where available, with actionable guidance such as adding an explicit `tbody` or closing `li` before the block closer. DOM parsing does not reliably preserve source line numbers, so diagnostics must not require them.
+Expose structural failures as developer-facing diagnostics explaining that markers must share a DOM parent and that implicit elements or omitted end tags may have changed the parsed structure. Include the relevant marker text and actionable guidance, such as adding an explicit `tbody` or closing tags. DOM parsing does not reliably preserve source line numbers, so diagnostics must not require them.
 
-Warnings must not trigger guessed structural repairs. An invalid template must fail validation before mounting or attaching effects; do not render a malformed block as if it were valid.
+Do not guess structural repairs. If initial binding fails, dispose effects created so far, run registered app cleanups, warn with the app identity, and mount nothing. A malformed inactive branch may be discovered only when activated: dispose effects created in the failed scope, leave that region empty, and propagate the error through the triggering reactive update. Other mounted regions remain intact, and switching to a valid branch can recover.
 
 The runtime sees the parsed DOM, not the original HTML source. [HTML parsing](https://html.spec.whatwg.org/multipage/parsing.html) can insert elements and imply end tags, changing marker placement before the framework sees it. A block that appears balanced in source may therefore cross DOM parents. Author explicit structural containers and closing tags; validate the resulting DOM rather than guessing the intended source structure.
 
@@ -421,7 +422,7 @@ Structural nesting determines evaluation order.
 - Signals themselves do not require disposal: unreachable signals are garbage-collected.
 - User-created effects, subscriptions, timers, and other external resources need explicit cleanup. Merely creating them inside the factory does not automatically make them framework-owned.
 
-The initial implementation runs app cleanup callbacks in registration order without error aggregation. Failed factory/mount rollback is deferred; factories must clean up their own resources if initialization fails.
+The initial implementation runs app cleanup callbacks in registration order without error aggregation. Binding failures dispose partially created framework effects; failed initial binding also runs registered app cleanups. Factory failures still have no automatic rollback: factories must clean up their own resources if initialization fails.
 
 ## Browser compatibility and native streaming
 

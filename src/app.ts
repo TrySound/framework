@@ -1,4 +1,4 @@
-import { bindText } from "./bindings";
+import { bindTemplate } from "./bindings";
 
 type Cleanup = () => void;
 
@@ -43,6 +43,8 @@ export const defineApp = (name: string, factory: () => unknown) => {
     return { destroy };
   }
 
+  const fragment = template.content.cloneNode(true) as DocumentFragment;
+
   currentCleanups = cleanups;
   let app: unknown;
 
@@ -52,8 +54,14 @@ export const defineApp = (name: string, factory: () => unknown) => {
     currentCleanups = null;
   }
 
-  const fragment = template.content.cloneNode(true) as DocumentFragment;
-  disposeBindings = bindText(fragment, app);
+  try {
+    disposeBindings = bindTemplate(fragment, app);
+  } catch (error) {
+    console.warn(`App "${name}" was not mounted:`, error);
+    destroy();
+    return { destroy };
+  }
+
   nodes = [...fragment.childNodes];
   template.after(fragment);
 

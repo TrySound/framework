@@ -4,7 +4,24 @@ Implementation guidance supporting [the design contract](DESIGN.md). These notes
 
 ## Text binding implementation
 
-During compilation, replace a recognized `bind` instruction with a text node. A framework-owned effect updates that node's data when its dependencies change. Keep the text node as the stable update target; no separate binding marker or node replacement is needed for subsequent updates.
+While binding a cloned template, replace a recognized `bind` instruction with a text node. A framework-owned effect updates that node's data when its dependencies change. Keep the text node as the stable update target; no separate binding marker or node replacement is needed for subsequent updates.
+
+## Conditional implementation and bundle cost
+
+Text bindings and conditions share one marker parser and path resolver. Deep-clone the template with `cloneNode(true)`, invoke the app factory, then walk the clone to install bindings. Nested templates remain inert. Ordinary DOM does not get compiled into render functions.
+
+Each conditional retains its opener and closer as region anchors, one selection effect, and cleanup for its active branch. Extract branch contents into inert document fragments. Keep the current branch when its condition stays truthy; switching branches disposes its bindings and nested regions before removing its DOM. Reentry deep-clones the selected fragment and binds it afresh. Branch cleanup also removes dynamically inserted top-level nodes during app destruction.
+
+Check structure during branch extraction using sibling-marker depth, without a separate validation pass or block stack. Ignore unused data after `endif`; strict closing-marker syntax diagnostics belong in the future static compiler. Check paths with `parsePath()` as scopes are bound. Inactive nested content is checked on activation, except for sibling-marker balance needed to find the enclosing closer. Initial binding failures dispose earlier effects and run app cleanups without mounting; failures during a reactive update dispose the failed scope's effects and propagate to the caller, leaving that region empty.
+
+Measured with `npm run size` (including Preact Signals):
+
+| `defineApp` bundle | Text only, before conditions | Eager validation | On-demand checks |
+| --- | ---: | ---: | ---: |
+| Minified + Brotli | 2.10 kB | 2.60 kB | 2.53 kB |
+| Minified | 5.91 kB | 7.28 kB | 6.99 kB |
+
+On-demand checks save approximately 70 bytes compressed and 290 bytes minified versus eager validation. The integrated conditional implementation adds approximately 430 bytes compressed over text-only bindings, with no new dependencies or expression evaluator. These are measurements, not size limits.
 
 ## Keyed DOM movement
 

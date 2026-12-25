@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineApp, onDestroy } from "../src/app";
 
 describe("app lifecycle", () => {
@@ -47,9 +47,10 @@ describe("app lifecycle", () => {
         <template data-app="counter"><p>Counter</p><span>Details</span></template>
         <footer>After</footer>
       `;
-      const template = host.querySelector("template")!;
+      const template = host.querySelector("template");
       const header = host.querySelector("header");
       const footer = host.querySelector("footer");
+      assert(template);
       const source = template.content.querySelector("p");
 
       define("counter", () => ({}));
@@ -90,7 +91,7 @@ describe("app lifecycle", () => {
       expect(host.querySelector("aside")).toBeNull();
       const templates = host.querySelectorAll("template");
       expect(templates).toHaveLength(2);
-      expect(templates[1]!.content.querySelector("aside")?.textContent).toBe("Inner");
+      expect(templates[1]?.content.querySelector("aside")?.textContent).toBe("Inner");
     });
   });
 
@@ -106,7 +107,9 @@ describe("app lifecycle", () => {
       const definition = define("counter", () => ({}));
       expect(host.querySelectorAll("p")).toHaveLength(1);
       const unrelated = document.createElement("aside");
-      host.querySelector("section")!.append(unrelated);
+      const section = host.querySelector("section");
+      assert(section);
+      section.append(unrelated);
 
       definition.destroy();
 
@@ -115,7 +118,7 @@ describe("app lifecycle", () => {
       expect(host.querySelector("header")).toBe(header);
       expect(unrelated.isConnected).toBe(true);
       expect([...host.querySelectorAll("template")]).toEqual(templates);
-      expect(templates[0]!.content.querySelector("p")?.textContent).toBe("One");
+      expect(templates[0]?.content.querySelector("p")?.textContent).toBe("One");
     });
 
     it("runs every cleanup exactly once, even after repeated destruction", () => {
