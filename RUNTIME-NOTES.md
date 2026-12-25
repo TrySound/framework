@@ -20,7 +20,7 @@ Text bindings and conditions share one marker parser and path resolver. Deep-clo
 
 Each conditional retains its opener and closer as region anchors, one selection effect, and cleanup for its active branch. Extract branch contents into inert document fragments. Keep the current branch when its condition stays truthy; switching branches disposes its bindings and nested regions before removing its DOM. Reentry deep-clones the selected fragment and binds it afresh. Branch cleanup also removes dynamically inserted top-level nodes during app destruction.
 
-Check structure during branch extraction using sibling-marker depth, without a separate validation pass or block stack. Ignore unused data after `endif`; strict closing-marker syntax diagnostics belong in the future static compiler. Check paths with `parsePath()` as scopes are bound. Inactive nested content is checked on activation, except for sibling-marker balance needed to find the enclosing closer. Initial binding failures dispose earlier effects and run app cleanups without mounting; failures during a reactive update dispose the failed scope's effects and propagate to the caller, leaving that region empty.
+Check structure during branch extraction using a small sibling-marker stack to match mixed `if`/`each` nesting, without a separate validation pass. Ignore unused data after `endif` and `endeach`; strict closing-marker syntax diagnostics belong in the future static compiler. Check paths with `parsePath()` as scopes are bound. Inactive nested content is checked on activation, except for sibling-marker balance needed to find the enclosing closer. Initial binding failures dispose earlier effects and run app cleanups without mounting; failures during a reactive update dispose the failed scope's effects and propagate to the caller, leaving that region empty.
 
 Historical measurements before app-range ownership, using `npm run size` (including Preact Signals):
 
@@ -33,13 +33,21 @@ On-demand checks save approximately 70 bytes compressed and 290 bytes minified v
 
 With both on-demand conditional checks and app-range ownership, the combined runtime measures 2,585 bytes Brotli and 7,149 bytes minified.
 
+## Iteration implementation
+
+Each blocks reuse marker extraction and binding traversal. A small header parser keeps the source path separate from branch conditions. Resolve paths against nearest-first loop scopes, then the app object. Each row owns boundary comments, an item signal, an index signal only when declared, and binding cleanup. Reconcile rows with a single map keyed by the explicit key path or array position; update retained locals in a batch without tracking row bindings as dependencies of the list effect. Only explicitly keyed loops resolve keys and check duplicates. Empty-list branches bind in the enclosing scope.
+
+Move retained rows directly, node by node, without a staging fragment. Use `moveBefore()` when available and `insertBefore()` otherwise. The fallback preserves node identity, not all browser-managed state. Removed rows dispose their bindings before their DOM range is deleted.
+
+With iteration support and the header-parsing cleanup, `npm run size` measures 3.35 kB Brotli and 9.20 kB minified, including Preact Signals. Browser tests cover keyed and positional updates, nested scopes and conditions, empty rows and branches, cleanup, malformed markers, native/legacy instructions, and fallback movement.
+
 ## Keyed DOM movement
 
 - Use `moveBefore()` where supported and applicable to rearrange keyed nodes while preserving DOM state.
 - A grouped iteration requires moving all its nodes; do not assume an atomic range move.
 - Do not detach existing connected nodes through a staging fragment when state preservation is required.
 
-The fallback policy for environments without applicable `moveBefore()` support remains unresolved. Conventional insertion/move operations preserve node identity but do not provide identical browser-managed state-preservation guarantees.
+The current fallback is `insertBefore()`. It preserves node identity but does not provide identical browser-managed state-preservation guarantees.
 
 ## Compatibility research and tests
 

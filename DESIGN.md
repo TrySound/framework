@@ -1,6 +1,6 @@
 # Reactive template framework — design
 
-Status: app mounting, destruction, signal-backed text bindings, and if/else-if/else blocks implemented; other features remain design direction.
+Status: app mounting, destruction, signal-backed text bindings, if/else-if/else blocks, and each blocks implemented; other features remain design direction.
 
 ## Purpose
 
@@ -380,7 +380,7 @@ Check structural markers while binding each rendered scope; there is no separate
 
 - Track sibling-marker depth to associate nested openers, branch separators, and closers.
 - Reject missing, extra, or mismatched closers.
-- Ignore unused data after `endif` at runtime; strict authoring-syntax diagnostics belong in the future static compiler.
+- Ignore unused data after `endif` and `endeach` at runtime; strict authoring-syntax diagnostics belong in the future static compiler.
 - Reject duplicate else branches, branches after else, and `else if` inside an each block.
 - Require a block's opener, branch separators, and closer to share a DOM parent.
 - Permit whole elements and nested blocks inside a region, but not blocks crossing element boundaries.

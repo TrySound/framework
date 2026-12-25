@@ -232,7 +232,7 @@ describe("conditional blocks", () => {
 
     expect(() => {
       visible.value = true;
-    }).toThrow("Invalid conditional marker");
+    }).toThrow("Invalid block marker");
     expect(host.textContent).toBe("");
     visible.value = false;
     expect(host.textContent).toBe("Safe");
@@ -259,7 +259,7 @@ describe("conditional blocks", () => {
     expect(read).not.toHaveBeenCalled();
     expect(() => {
       visible.value = true;
-    }).toThrow("Invalid conditional marker");
+    }).toThrow("Invalid block marker");
     expect(read).toHaveBeenCalledTimes(1);
     count.value = 2;
     expect(read).toHaveBeenCalledTimes(1);
