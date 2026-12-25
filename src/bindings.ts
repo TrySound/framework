@@ -28,6 +28,42 @@ const parseEach = (data: string): EachHeader | undefined => {
 
 type Scope = Record<string, unknown>;
 
+// Preserve attribute semantics for browser quirks and string styles.
+const attributeOnly = new Set(["width", "height", "href", "download", "style"]);
+
+const bindAttribute = (element: Element, name: string, value: unknown) => {
+  if (
+    element.namespaceURI === "http://www.w3.org/1999/xhtml" &&
+    name in element &&
+    !attributeOnly.has(name)
+  ) {
+    const properties = element as unknown as Record<string, unknown>;
+
+    try {
+      const normalized = value ?? null;
+
+      // Apply null resets even when a read-only getter hides an unresolved attribute.
+      if (normalized === null || properties[name] !== normalized) {
+        properties[name] = normalized;
+      }
+
+      return;
+    } catch {
+      // Read-only properties and rejected values fall back to attributes.
+    }
+  }
+
+  if (value == null || (value === false && !/^(aria|data)-/.test(name))) {
+    element.removeAttribute(name);
+  } else {
+    const serialized = String(value);
+
+    if (element.getAttribute(name) !== serialized) {
+      element.setAttribute(name, serialized);
+    }
+  }
+};
+
 const resolve = (app: unknown, segments: string[], scopes: Scope[] = []) => {
   const [name = ""] = segments;
   let value = scopes.find((scope) => name in scope) ?? app;
@@ -342,6 +378,18 @@ export const bindTemplate = (
         invalid(node);
       } else if (node.nodeType === Node.ELEMENT_NODE && !(node instanceof HTMLTemplateElement)) {
         visit(node);
+        const element = node as Element;
+
+        for (const attribute of [...element.attributes]) {
+          if (!attribute.name.startsWith(":")) {
+            continue;
+          }
+
+          const name = attribute.name.slice(1);
+          const path = parsePath(attribute.value);
+          element.removeAttributeNode(attribute);
+          disposers.push(effect(() => bindAttribute(element, name, resolve(app, path, scopes))));
+        }
       }
 
       node = next;

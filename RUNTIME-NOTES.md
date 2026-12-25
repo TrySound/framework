@@ -14,9 +14,17 @@ Measured with `npm run size` (including Preact Signals): app boundaries change t
 
 While binding a cloned template, replace a recognized `bind` instruction with a text node. A framework-owned effect updates that node's data when its dependencies change. Keep the text node as the stable update target; no separate binding marker or node replacement is needed for subsequent updates.
 
+## Attribute/property binding implementation
+
+Binding behavior and exceptions live in [the design contract](DESIGN.md#attributes-and-properties). Each binding uses the shared path resolver and a scope-owned effect; failures use the existing scope/mount rollback path.
+
+Bind children before parents so initial select values see bound options. Import the app template with `document.importNode()` so registered custom elements are upgraded before property detection. Normalize undefined to null and compare non-null properties strictly, without element-name checks or value stringification. Always attempt null resets so read-only property getters cannot bypass attribute fallback. Keep attribute equality checks to avoid redundant mutations and custom-element callbacks.
+
+`npm run size` measures 3.41 kB Brotli and 9.30 kB minified, including Preact Signals, with native `role`/`popover` properties and nullish-to-null normalization. Capture/path defaults and optional-parent handling retain type safety without non-null assertions.
+
 ## Conditional implementation and bundle cost
 
-Text bindings and conditions share one marker parser and path resolver. Deep-clone the template with `cloneNode(true)`, invoke the app factory, then walk the clone to install bindings. Nested templates remain inert. Ordinary DOM does not get compiled into render functions.
+Text bindings and conditions share one marker parser and path resolver. Import a deep clone of the template into the active document, invoke the app factory, then walk the clone to install bindings. Nested templates remain inert. Ordinary DOM does not get compiled into render functions.
 
 Each conditional retains its opener and closer as region anchors, one selection effect, and cleanup for its active branch. Extract branch contents into inert document fragments. Keep the current branch when its condition stays truthy; switching branches disposes its bindings and nested regions before removing its DOM. Reentry deep-clones the selected fragment and binds it afresh. Branch cleanup also removes dynamically inserted top-level nodes during app destruction.
 

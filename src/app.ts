@@ -47,7 +47,7 @@ export const defineApp = (name: string, factory: () => unknown) => {
     return { destroy };
   }
 
-  const fragment = template.content.cloneNode(true) as DocumentFragment;
+  const fragment = document.importNode(template.content, true);
 
   currentCleanups = cleanups;
   let app: unknown;

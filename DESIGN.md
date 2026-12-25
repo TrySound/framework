@@ -1,6 +1,6 @@
 # Reactive template framework — design
 
-Status: app mounting, destruction, signal-backed text bindings, if/else-if/else blocks, and each blocks implemented; other features remain design direction.
+Status: app mounting, destruction, signal-backed text and attribute/property bindings, if/else-if/else blocks, and each blocks implemented; events and element refs remain design direction.
 
 ## Purpose
 
@@ -191,17 +191,21 @@ Marker-looking text inside attributes or text-parsing contexts does not create a
 <div :hidden="hidden" :class="classes" :style="styles"></div>
 ```
 
-Bind attributes by default. Use a small explicit allowlist of native form-property exceptions, including `value` and `checked`, for correct current-state updates and better developer experience. Do not select arbitrary DOM properties merely because a property exists on the element.
+Use Preact-style property detection: on HTML elements, bind an existing property (`name in element`) unless the name is an explicit attribute-only exception. Otherwise bind an attribute. There is no form-property allowlist or boolean-attribute table.
 
-Required outcomes include:
+- Assign property values directly, normalizing undefined to null. Native setters perform their own coercion: input/textarea values clear on null, while ordinary string properties may become `"null"`. Custom-element properties receive null or objects unchanged.
+- Compare non-null property values strictly against current DOM state before assigning. Always apply null resets so read-only getters returning null still reach attribute fallback (for example unresolved `form`/`list` references). Custom-element values retain their types. Changing an input binding from `"123"` to `123` may cause a redundant write; there is no special coercion-aware comparison.
+- If property access or assignment throws, fall back to the attribute path.
+- Attributes remove null, undefined, and false, except that `aria-*` and `data-*` serialize false as `"false"`. Other values use `String(value)`.
+- Keep `width`, `height`, `href`, and `download` on the attribute path to preserve their attribute semantics. Keep `style` there for string replacement semantics. `role` and `popover` use native properties: null removes their attributes, while booleans are stringified by native setters rather than treated as presence toggles. Read-only properties such as `form` and `list` use the assignment fallback rather than explicit exceptions.
 
-- Native form `value` and `checked` bindings update the appropriate DOM properties without requiring `v-model`.
-- Boolean attributes use presence/absence semantics.
-- String-valued attributes such as `aria-expanded` can serialize false as `"false"` rather than removing the attribute.
-- Null and undefined remove ordinary attributes; property bindings apply the appropriate property-reset behavior.
-- Avoid unnecessary form property writes that disturb selection or other input state.
+HTML parsing lowercases binding names. Thus `:readonly` falls back to an attribute rather than assigning `readOnly`; true gives presence and false gives absence. CamelCase-only properties such as `scrollTop` are not reachable through parsed `:scrolltop`. There is no casing map or separate property syntax. On the attribute path, a string `"false"` remains present; use it explicitly for enumerated attributes such as `:contenteditable` when false must not mean removal. Existing boolean properties use their native coercion instead.
 
-The exact form-property allowlist and per-element exception table must be pinned before implementation. DOM-replacing bindings such as `textContent`, `innerHTML`, and `outerHTML` are unsupported; diagnose them rather than dispatching them to properties or silently treating them as ordinary bound attributes.
+Install parent element bindings after child bindings so initial select values see bound options. Bindings are one-way and do not listen for user edits. A select's value effect does not automatically rerun when only its options change. `select :value` uses the native single-value setter, not array selection. File inputs still reject nonempty live values; rejected assignments fall back to a value attribute without selecting a file.
+
+Clone the app template into the active document using `document.importNode()` so already-defined custom elements are upgraded before property detection. Custom elements defined after binding are not automatically rebound. Bound `:name` authoring attributes are removed from the rendered clone, not the source template. Nested templates remain entirely inert.
+
+HTML-lowercased names such as `textcontent`, `innerhtml`, and `outerhtml` bind ordinary attributes, not the camelCase DOM properties. They do not replace DOM or interpret HTML.
 
 Class and style are ordinary string-valued attribute bindings:
 
@@ -462,14 +466,14 @@ Build tools, HTML minifiers, and sanitizers must preserve framework markers, inc
 - General iterable support or full Svelte/Vue template compatibility.
 - Direct SVG bindings or SVG-specific attribute/property support.
 - Automatic mounting of later-inserted templates or compilation/discovery inside nested templates.
-- Arbitrary DOM-property bindings or DOM-replacing bindings such as `textContent`, `innerHTML`, and `outerHTML`.
+- Explicit property-binding syntax or casing maps, and DOM-replacing bindings such as `textContent`, `innerHTML`, and `outerHTML`.
 
 ## Remaining implementation decisions
 
 These do not change the agreed authoring model:
 
 1. Final template marker, duplicate-definition handling, and any future explicit remount behavior. Initial mounting is immediate; the handle's `destroy()` destroys its single owned instance.
-2. Exact native form-property allowlist and attribute behavior table, retaining ordinary class/style semantics and excluding DOM-replacing bindings.
+2. Future changes to the property-detection exception set; current routing is pinned under Attributes and properties.
 3. `moveBefore()` browser requirements and fallback guarantees.
 4. Missing-method diagnostics. Text-binding paths use the literal lookup behavior specified under Safety boundaries.
 5. Scheduling/batching semantics for DOM effects and a way to await completed DOM updates if needed.
