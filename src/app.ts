@@ -4,7 +4,7 @@ type Cleanup = () => void;
 
 let currentCleanups: Cleanup[] | null = null;
 
-export const defineApp = (name: string, factory: () => unknown) => {
+export const defineApp = (name: string, factory: () => object) => {
   const cleanups: Cleanup[] = [];
   let start: Comment | undefined;
   let end: Comment | undefined;
@@ -50,7 +50,7 @@ export const defineApp = (name: string, factory: () => unknown) => {
   const fragment = document.importNode(template.content, true);
 
   currentCleanups = cleanups;
-  let app: unknown;
+  let app: object;
 
   try {
     app = factory();
@@ -60,7 +60,7 @@ export const defineApp = (name: string, factory: () => unknown) => {
 
   const [defer, execute] = createDeferred();
   try {
-    disposeBindings = bindTemplate(fragment, app, [], defer);
+    disposeBindings = bindTemplate(fragment, [app], defer);
   } catch (error) {
     console.warn(`App "${name}" was not mounted:`, error);
     destroy();

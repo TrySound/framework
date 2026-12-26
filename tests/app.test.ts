@@ -5,7 +5,7 @@ describe("app lifecycle", () => {
   let host: HTMLDivElement;
   let definitions: ReturnType<typeof defineApp>[];
 
-  const define = (name: string, factory: () => unknown) => {
+  const define = (name: string, factory: () => object) => {
     const definition = defineApp(name, factory);
     definitions.push(definition);
     return definition;

@@ -64,9 +64,9 @@ const bindAttribute = (element: Element, name: string, value: unknown) => {
   }
 };
 
-const resolve = (app: unknown, segments: string[], scopes: Scope[] = []) => {
+const resolve = (scopes: object[], segments: string[]) => {
   const [name = ""] = segments;
-  let value = scopes.find((scope) => name in scope) ?? app;
+  let value: unknown = scopes.find((scope) => name in scope);
 
   for (const segment of segments) {
     if (value instanceof Signal) {
@@ -161,8 +161,7 @@ const bindEach = (
   start: Node,
   end: ChildNode,
   branches: [Branch, ...Branch[]],
-  app: unknown,
-  scopes: Scope[],
+  scopes: object[],
   defer: Defer,
   [sourcePath, itemName, indexName, keyPath]: EachHeader,
 ): Cleanup => {
@@ -187,11 +186,11 @@ const bindEach = (
   const stop = effect(() => {
     try {
       // Track only the source and key paths, not row bindings.
-      const source = resolve(app, sourcePath, scopes);
+      const source = resolve(scopes, sourcePath);
       const items: unknown[] = Array.isArray(source) ? source : [];
       const keys =
         keyPath &&
-        items.map((item, index) => resolve(app, keyPath, [localScope(item, index), ...scopes]));
+        items.map((item, index) => resolve([localScope(item, index), ...scopes], keyPath));
       if (keys && new Set(keys).size !== keys.length) {
         throw new Error("Duplicate each keys: keys must be unique within their loop.");
       }
@@ -207,7 +206,7 @@ const bindEach = (
             if (emptyBranch) {
               const [, emptyContent] = emptyBranch;
               const fragment = emptyContent.cloneNode(true) as DocumentFragment;
-              disposeEmpty = bindTemplate(fragment, app, scopes, deferRefs);
+              disposeEmpty = bindTemplate(fragment, scopes, deferRefs);
               end.before(fragment);
             }
             return;
@@ -227,7 +226,6 @@ const bindEach = (
               const fragment = rowContent.cloneNode(true) as DocumentFragment;
               const dispose = bindTemplate(
                 fragment,
-                app,
                 [localScope(localItem, localIndex), ...scopes],
                 deferRefs,
               );
@@ -290,12 +288,7 @@ const bindEach = (
   };
 };
 
-export const bindTemplate = (
-  root: DocumentFragment,
-  app: unknown,
-  scopes: Scope[],
-  defer: Defer,
-): Cleanup => {
+export const bindTemplate = (root: DocumentFragment, scopes: object[], defer: Defer): Cleanup => {
   const disposers: Cleanup[] = [];
   let disposed = false;
 
@@ -373,7 +366,7 @@ export const bindTemplate = (
         const closer = end;
         next = closer.nextSibling;
         if (header) {
-          disposers.push(bindEach(start, closer, branches, app, scopes, defer, header));
+          disposers.push(bindEach(start, closer, branches, scopes, defer, header));
           node = next;
           continue;
         }
@@ -392,9 +385,7 @@ export const bindTemplate = (
 
         const stop = effect(() => {
           // No condition means "else"; find() selects the first match in template order.
-          const selected = branches.find(
-            ([condition]) => !condition || resolve(app, condition, scopes),
-          );
+          const selected = branches.find(([condition]) => !condition || resolve(scopes, condition));
 
           if (selected === active) {
             return;
@@ -408,7 +399,7 @@ export const bindTemplate = (
               const [, content] = selected;
               const fragment = content.cloneNode(true) as DocumentFragment;
               const [deferRefs, execute] = createDeferred(defer);
-              disposeBranch = bindTemplate(fragment, app, scopes, deferRefs);
+              disposeBranch = bindTemplate(fragment, scopes, deferRefs);
               closer.before(fragment);
               execute();
             }
@@ -426,7 +417,7 @@ export const bindTemplate = (
         parent.replaceChild(text, node);
         disposers.push(
           effect(() => {
-            text.data = String(resolve(app, path, scopes) ?? "");
+            text.data = String(resolve(scopes, path) ?? "");
           }),
         );
       } else if (kind === "else" || kind === "endif" || kind === "endeach") {
@@ -441,11 +432,11 @@ export const bindTemplate = (
           if (attribute.name.startsWith(":")) {
             const path = parsePath(attribute.value);
             element.removeAttributeNode(attribute);
-            disposers.push(effect(() => bindAttribute(element, name, resolve(app, path, scopes))));
+            disposers.push(effect(() => bindAttribute(element, name, resolve(scopes, path))));
           } else if (attribute.name.startsWith("@")) {
             const path = parsePath(attribute.value);
             element.removeAttributeNode(attribute);
-            const handler = resolve(app, path, scopes);
+            const handler = resolve(scopes, path);
             if (typeof handler === "function") {
               if (name === "ref") {
                 defer(() => {
