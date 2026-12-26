@@ -1,4 +1,4 @@
-import { bindTemplate } from "./bindings";
+import { bindTemplate, createDeferred } from "./bindings";
 
 type Cleanup = () => void;
 
@@ -58,8 +58,9 @@ export const defineApp = (name: string, factory: () => unknown) => {
     currentCleanups = null;
   }
 
+  const [defer, execute] = createDeferred();
   try {
-    disposeBindings = bindTemplate(fragment, app);
+    disposeBindings = bindTemplate(fragment, app, [], defer);
   } catch (error) {
     console.warn(`App "${name}" was not mounted:`, error);
     destroy();
@@ -71,6 +72,8 @@ export const defineApp = (name: string, factory: () => unknown) => {
   fragment.prepend(start);
   fragment.append(end);
   template.after(fragment);
+
+  execute();
 
   return { destroy };
 };

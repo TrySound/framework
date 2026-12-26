@@ -159,7 +159,7 @@ describe("event listeners", () => {
     expect(handle).not.toHaveBeenCalled();
   });
 
-  it("keeps nested templates inert and reserves @ref", () => {
+  it("keeps nested templates inert and does not treat @ref as an event", () => {
     const handle = vi.fn();
     mount(
       '<button @ref="handle">Ref</button><template><button @click="handle"></button></template>',
@@ -169,6 +169,8 @@ describe("event listeners", () => {
     );
     const button = host.querySelector("button");
     assert(button);
+    expect(handle).toHaveBeenCalledExactlyOnceWith(button);
+    handle.mockClear();
     button.dispatchEvent(new Event("ref"));
     const nested = host.querySelectorAll("template")[1]?.content.querySelector("button");
     assert(nested);

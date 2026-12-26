@@ -108,6 +108,38 @@ const parseMarker = (node: Node): [string, string] | undefined => {
 };
 
 type Cleanup = () => void;
+type Defer = (callback: () => void) => void;
+
+export const createDeferred = (
+  parent: Defer = (callback) => {
+    try {
+      callback();
+    } catch (error) {
+      console.error(error);
+    }
+  },
+) => {
+  let pending: (() => void)[] | undefined = [];
+
+  return [
+    (callback: () => void) => {
+      if (pending) {
+        pending.push(callback);
+      } else {
+        parent(callback);
+      }
+    },
+    () => {
+      const callbacks = pending;
+      pending = undefined;
+
+      for (const callback of callbacks ?? []) {
+        parent(callback);
+      }
+    },
+  ] as const;
+};
+
 type Branch = { condition: string[] | undefined; content: DocumentFragment };
 
 const invalid: (node: Node) => never = (node) => {
@@ -131,6 +163,7 @@ const bindEach = (
   branches: [Branch, ...Branch[]],
   app: unknown,
   scopes: Scope[],
+  defer: Defer,
   { source: sourcePath, item: itemName, index: indexName, key: keyPath }: EachHeader,
 ): Cleanup => {
   let rows = new Map<unknown, Iteration>();
@@ -159,14 +192,16 @@ const bindEach = (
       }
 
       // Only the source and key paths subscribe this effect, not row bindings.
-      untracked(() =>
+      untracked(() => {
+        const [deferRefs, execute] = createDeferred(defer);
+
         batch(() => {
           if (!items.length) {
             if (disposeEmpty) return;
             clear();
             if (branches[1]) {
               const fragment = branches[1].content.cloneNode(true) as DocumentFragment;
-              disposeEmpty = bindTemplate(fragment, app, scopes);
+              disposeEmpty = bindTemplate(fragment, app, scopes, deferRefs);
               end.before(fragment);
             }
             return;
@@ -188,7 +223,7 @@ const bindEach = (
                 ...(indexName ? { [indexName]: localIndex } : {}),
               };
               const fragment = branches[0].content.cloneNode(true) as DocumentFragment;
-              const dispose = bindTemplate(fragment, app, [local, ...scopes]);
+              const dispose = bindTemplate(fragment, app, [local, ...scopes], deferRefs);
               row = {
                 start: document.createComment("?item"),
                 end: document.createComment("?enditem"),
@@ -232,8 +267,10 @@ const bindEach = (
             }
             anchor = row.start;
           }
-        }),
-      );
+        });
+
+        execute();
+      });
     } catch (error) {
       untracked(clear);
       throw error;
@@ -249,10 +286,15 @@ const bindEach = (
 export const bindTemplate = (
   root: DocumentFragment,
   app: unknown,
-  scopes: Scope[] = [],
+  scopes: Scope[],
+  defer: Defer,
 ): Cleanup => {
   const disposers: Cleanup[] = [];
+  let disposed = false;
+
   const dispose = () => {
+    disposed = true;
+
     for (const cleanup of disposers.splice(0)) {
       cleanup();
     }
@@ -323,7 +365,7 @@ export const bindTemplate = (
         const closer = end;
         next = closer.nextSibling;
         if (header) {
-          disposers.push(bindEach(start, closer, branches, app, scopes, header));
+          disposers.push(bindEach(start, closer, branches, app, scopes, defer, header));
           node = next;
           continue;
         }
@@ -356,8 +398,10 @@ export const bindTemplate = (
 
             if (selected) {
               const fragment = selected.content.cloneNode(true) as DocumentFragment;
-              disposeBranch = bindTemplate(fragment, app, scopes);
+              const [deferRefs, execute] = createDeferred(defer);
+              disposeBranch = bindTemplate(fragment, app, scopes, deferRefs);
               closer.before(fragment);
+              execute();
             }
           });
         });
@@ -389,13 +433,31 @@ export const bindTemplate = (
             const path = parsePath(attribute.value);
             element.removeAttributeNode(attribute);
             disposers.push(effect(() => bindAttribute(element, name, resolve(app, path, scopes))));
-          } else if (attribute.name.startsWith("@") && name !== "ref") {
+          } else if (attribute.name.startsWith("@")) {
             const path = parsePath(attribute.value);
             element.removeAttributeNode(attribute);
             const handler = resolve(app, path, scopes);
             if (typeof handler === "function") {
-              element.addEventListener(name, handler as EventListener);
-              disposers.push(() => element.removeEventListener(name, handler as EventListener));
+              if (name === "ref") {
+                defer(() => {
+                  if (disposed) {
+                    return;
+                  }
+
+                  const cleanup = untracked(() => handler(element));
+
+                  if (cleanup) {
+                    if (disposed) {
+                      cleanup();
+                    } else {
+                      disposers.push(cleanup);
+                    }
+                  }
+                });
+              } else {
+                element.addEventListener(name, handler as EventListener);
+                disposers.push(() => element.removeEventListener(name, handler as EventListener));
+              }
             }
           }
         }

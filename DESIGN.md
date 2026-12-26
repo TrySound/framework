@@ -1,6 +1,6 @@
 # Reactive template framework — design
 
-Status: app mounting, destruction, signal-backed text and attribute/property bindings, if/else-if/else blocks, each blocks, and event listeners implemented; element refs remain design direction.
+Status: app mounting, destruction, signal-backed text and attribute/property bindings, if/else-if/else blocks, each blocks, event listeners, and element refs implemented.
 
 ## Purpose
 
@@ -273,9 +273,9 @@ defineApp('editor', () => {
 });
 ```
 
-- `@ref` names a fixed app method, not an expression, loop-local callback, or dynamically resolved handler.
+- `@ref` names a callback path resolved once when the element is bound, using the same nearest-loop-scope, enclosing-scope, then app lookup as events. It is not an expression or a dynamically rebound handler.
 - Unlike event callbacks, the method receives the actual element, not an event. No framework-specific `this` binding is introduced.
-- Invoke it after the rendered scope is inserted and its initial bindings and event listeners are installed.
+- Invoke it synchronously after the rendered scope and its ancestors are inserted and its initial bindings and event listeners are installed. New iteration refs wait until row reconciliation finishes. Attachment means insertion into the owning rendered region, not an `isConnected` check.
 - Invoke it outside reactive dependency tracking. Signal reads inside the callback do not subscribe the ref or cause it to rerun.
 - The callback may return a cleanup function. That cleanup belongs to the element's rendered scope, not the app-level `onDestroy` registry.
 - Run cleanup once before the element's DOM is removed, whether through branch removal, iteration removal, or app destruction.
@@ -283,7 +283,7 @@ defineApp('editor', () => {
 - Reordering a retained keyed iteration does not clean up or reinvoke its refs. Updating bindings or replacing the item object for a retained iteration does not reinvoke them either.
 - Refs do not provide implicit element storage, ref objects, or collections. Use ordinary JavaScript closures when another handler needs access to an element.
 
-Relative invocation order among multiple refs and cleanup/error behavior during failed mounts remain implementation decisions.
+Relative invocation order among multiple refs is not an authoring guarantee. Pending callbacks are skipped if their scope is disposed before attachment. A throwing ref is reported with `console.error`; rendering and bindings remain active, and remaining refs still run. Side effects performed before the throw are not rolled back, and the failed callback supplies no cleanup. Previously returned ref cleanups participate in scope disposal; throwing cleanups retain the runtime's existing error behavior.
 
 ## Marker syntax
 
