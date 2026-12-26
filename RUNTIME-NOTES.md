@@ -55,6 +55,16 @@ Move retained rows directly, node by node, without a staging fragment. Use `move
 
 With iteration support and the header-parsing cleanup, `npm run size` measures 3.35 kB Brotli and 9.20 kB minified, including Preact Signals. Browser tests cover keyed and positional updates, nested scopes and conditions, empty rows and branches, cleanup, malformed markers, native/legacy instructions, and fallback movement.
 
+### Iteration simplification experiment
+
+Against the event/ref-enabled baseline, sharing loop-local scope construction between key resolution and row binding reduced `defineApp` from 3,576 to 3,571 bytes Brotli and from 9,766 to 9,746 bytes minified (`npm run size -- --json`). All 185 browser tests and `tsc --noEmit` pass.
+
+Extracting row creation, removal, and movement helpers plus normalizing entries instead increased the baseline to 3,598 bytes Brotli / 9,851 bytes minified. Keeping those helpers without entry normalization still measured 3,590 / 9,805 bytes. Those variants were reverted; only shared local-scope construction and phase comments were retained. Empty-branch restructuring was not tested.
+
+Using a labeled tuple for the parsed each header instead of an object further reduced the bundle to 3,561 bytes Brotli / 9,702 bytes minified (10 / 44 bytes smaller than shared local-scope construction alone). Tuple labels retain field documentation in TypeScript without emitted property names. All 185 browser tests and `tsc --noEmit` still pass.
+
+Converting `Branch` to `[condition, content]` also reduced the bundle: 3,546 bytes Brotli / 9,630 bytes minified, another 15 / 72 bytes saved. Using local named destructuring (for example, `const [, rowContent] = branches[0]`) rather than nested parameter destructuring measures 3,563 bytes Brotli / 9,647 bytes minified (+17 bytes each versus indexed access). The minified bundle remains smaller than the object representation; Brotli is 2 bytes larger. All 185 browser tests and `tsc --noEmit` pass.
+
 ## Keyed DOM movement
 
 - Use `moveBefore()` where supported and applicable to rearrange keyed nodes while preserving DOM state.

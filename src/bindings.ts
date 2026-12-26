@@ -2,12 +2,12 @@ import { batch, effect, signal, Signal, untracked } from "@preact/signals-core";
 
 const parsePath = (instruction: string): string[] => instruction.trim().split(".");
 
-type EachHeader = {
-  source: string[];
-  item: string;
-  index: string | undefined;
-  key: string[] | undefined;
-};
+type EachHeader = [
+  source: string[],
+  item: string,
+  index: string | undefined,
+  key: string[] | undefined,
+];
 
 const parseEach = (data: string): EachHeader | undefined => {
   const match =
@@ -23,7 +23,7 @@ const parseEach = (data: string): EachHeader | undefined => {
     return undefined;
   }
 
-  return { source, item, index, key };
+  return [source, item, index, key];
 };
 
 type Scope = Record<string, unknown>;
@@ -140,7 +140,7 @@ export const createDeferred = (
   ] as const;
 };
 
-type Branch = { condition: string[] | undefined; content: DocumentFragment };
+type Branch = [condition: string[] | undefined, content: DocumentFragment];
 
 const invalid: (node: Node) => never = (node) => {
   throw new Error(
@@ -164,8 +164,10 @@ const bindEach = (
   app: unknown,
   scopes: Scope[],
   defer: Defer,
-  { source: sourcePath, item: itemName, index: indexName, key: keyPath }: EachHeader,
+  [sourcePath, itemName, indexName, keyPath]: EachHeader,
 ): Cleanup => {
+  const [, rowContent] = branches[0];
+  const emptyBranch = branches[1];
   let rows = new Map<unknown, Iteration>();
   let disposeEmpty: Cleanup | undefined;
 
@@ -177,21 +179,24 @@ const bindEach = (
     while (start.nextSibling && start.nextSibling !== end) start.nextSibling.remove();
   };
 
+  const localScope = (item: unknown, index: unknown): Scope => ({
+    [itemName]: item,
+    ...(indexName ? { [indexName]: index } : {}),
+  });
+
   const stop = effect(() => {
     try {
+      // Track only the source and key paths, not row bindings.
       const source = resolve(app, sourcePath, scopes);
       const items: unknown[] = Array.isArray(source) ? source : [];
       const keys =
         keyPath &&
-        items.map((item, index) => {
-          const local = { [itemName]: item, ...(indexName ? { [indexName]: index } : {}) };
-          return resolve(app, keyPath, [local, ...scopes]);
-        });
+        items.map((item, index) => resolve(app, keyPath, [localScope(item, index), ...scopes]));
       if (keys && new Set(keys).size !== keys.length) {
         throw new Error("Duplicate each keys: keys must be unique within their loop.");
       }
 
-      // Only the source and key paths subscribe this effect, not row bindings.
+      // Batch retained locals; refs run only after reconciliation.
       untracked(() => {
         const [deferRefs, execute] = createDeferred(defer);
 
@@ -199,8 +204,9 @@ const bindEach = (
           if (!items.length) {
             if (disposeEmpty) return;
             clear();
-            if (branches[1]) {
-              const fragment = branches[1].content.cloneNode(true) as DocumentFragment;
+            if (emptyBranch) {
+              const [, emptyContent] = emptyBranch;
+              const fragment = emptyContent.cloneNode(true) as DocumentFragment;
               disposeEmpty = bindTemplate(fragment, app, scopes, deferRefs);
               end.before(fragment);
             }
@@ -218,12 +224,13 @@ const bindEach = (
             } else {
               const localItem = signal(item);
               const localIndex = indexName ? signal(index) : undefined;
-              const local = {
-                [itemName]: localItem,
-                ...(indexName ? { [indexName]: localIndex } : {}),
-              };
-              const fragment = branches[0].content.cloneNode(true) as DocumentFragment;
-              const dispose = bindTemplate(fragment, app, [local, ...scopes], deferRefs);
+              const fragment = rowContent.cloneNode(true) as DocumentFragment;
+              const dispose = bindTemplate(
+                fragment,
+                app,
+                [localScope(localItem, localIndex), ...scopes],
+                deferRefs,
+              );
               row = {
                 start: document.createComment("?item"),
                 end: document.createComment("?enditem"),
@@ -315,7 +322,7 @@ export const bindTemplate = (
           invalid(start);
         }
 
-        let branch: Branch = { condition, content: document.createDocumentFragment() };
+        let branch: Branch = [condition, document.createDocumentFragment()];
         const branches: [Branch, ...Branch[]] = [branch];
         const stack: string[] = [];
         let hasElse = false;
@@ -348,11 +355,12 @@ export const bindTemplate = (
             }
 
             hasElse = !operand;
-            branch = { condition, content: document.createDocumentFragment() };
+            branch = [condition, document.createDocumentFragment()];
             branches.push(branch);
             end.remove();
           } else {
-            branch.content.append(end);
+            const [, content] = branch;
+            content.append(end);
           }
 
           end = following;
@@ -385,7 +393,7 @@ export const bindTemplate = (
         const stop = effect(() => {
           // No condition means "else"; find() selects the first match in template order.
           const selected = branches.find(
-            (branch) => !branch.condition || resolve(app, branch.condition, scopes),
+            ([condition]) => !condition || resolve(app, condition, scopes),
           );
 
           if (selected === active) {
@@ -397,7 +405,8 @@ export const bindTemplate = (
             active = selected;
 
             if (selected) {
-              const fragment = selected.content.cloneNode(true) as DocumentFragment;
+              const [, content] = selected;
+              const fragment = content.cloneNode(true) as DocumentFragment;
               const [deferRefs, execute] = createDeferred(defer);
               disposeBranch = bindTemplate(fragment, app, scopes, deferRefs);
               closer.before(fragment);
