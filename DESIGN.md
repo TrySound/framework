@@ -277,7 +277,7 @@ defineApp('editor', () => {
 - Unlike event callbacks, the method receives the actual element, not an event. No framework-specific `this` binding is introduced.
 - Invoke it synchronously after the rendered scope and its ancestors are inserted and its initial bindings and event listeners are installed. New iteration refs wait until row reconciliation finishes. Attachment means insertion into the owning rendered region, not an `isConnected` check.
 - Invoke it outside reactive dependency tracking. Signal reads inside the callback do not subscribe the ref or cause it to rerun.
-- The callback may return a cleanup function. That cleanup belongs to the element's rendered scope, not the app-level `onDestroy` registry.
+- The callback may return a cleanup function. That cleanup belongs to the element's rendered scope, not the app-level `onDestroy` registry. Synchronously disposing that scope from within its ref callback is unsupported.
 - Run cleanup once before the element's DOM is removed, whether through branch removal, iteration removal, or app destruction.
 - Re-entering a removed branch invokes refs again with fresh elements.
 - Reordering a retained keyed iteration does not clean up or reinvoke its refs. Updating bindings or replacing the item object for a retained iteration does not reinvoke them either.

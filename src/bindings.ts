@@ -406,7 +406,7 @@ const bindText = (node: ChildNode, data: string, scopes: object[]): Cleanup => {
 const bindElement = (
   element: Element,
   scopes: object[],
-  defer: (callback: () => Cleanup | void) => void,
+  defer: Defer,
   disposers: Cleanup[],
 ): void => {
   for (const attribute of [...element.attributes]) {
@@ -423,7 +423,10 @@ const bindElement = (
       const handler = resolve(scopes, path);
       if (typeof handler === "function") {
         if (name === "ref") {
-          defer(() => handler(element));
+          defer(() => {
+            const cleanup = untracked(() => handler(element));
+            if (cleanup) disposers.push(cleanup);
+          });
         } else {
           element.addEventListener(name, handler as EventListener);
           disposers.push(() => element.removeEventListener(name, handler as EventListener));
@@ -433,22 +436,16 @@ const bindElement = (
   }
 };
 
-export const bindTemplate = (root: DocumentFragment, scopes: object[], defer: Defer): Cleanup => {
+export const bindTemplate = (root: DocumentFragment, scopes: object[], parentDefer: Defer): Cleanup => {
   const disposers: Cleanup[] = [];
   let disposed = false;
   const dispose = () => {
     disposed = true;
     for (const cleanup of disposers.splice(0)) cleanup();
   };
-  const deferRef = (callback: () => Cleanup | void) => {
-    defer(() => {
-      if (disposed) return;
-
-      const cleanup = untracked(callback);
-      if (cleanup) {
-        if (disposed) cleanup();
-        else disposers.push(cleanup);
-      }
+  const defer: Defer = (callback) => {
+    parentDefer(() => {
+      if (!disposed) callback();
     });
   };
 
@@ -471,7 +468,7 @@ export const bindTemplate = (root: DocumentFragment, scopes: object[], defer: De
         invalid(node);
       } else if (node.nodeType === Node.ELEMENT_NODE && !(node instanceof HTMLTemplateElement)) {
         visit(node);
-        bindElement(node as Element, scopes, deferRef, disposers);
+        bindElement(node as Element, scopes, defer, disposers);
       }
 
       node = next;

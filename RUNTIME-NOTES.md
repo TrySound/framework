@@ -12,7 +12,7 @@ Measured with `npm run size` (including Preact Signals): app boundaries change t
 
 ## Template binding structure and size
 
-Keep block extraction (`readBlock`) separate from activation (`bindIf`, `bindEach`, `bindText`, and `bindElement`). All binders remain at module scope. `bindTemplate` owns cleanup collection and rollback, passing its disposer array to `bindElement`, `bindIf`, and `bindEach`. Elements do not allocate another cleanup scope, and structural binders register their effect disposer followed by region cleanup directly, without wrapper callbacks. A template-owned deferred-ref wrapper checks disposal before invoking refs and immediately runs returned cleanup if the ref disposed its scope, avoiding per-element disposal state or a passed state getter; text bindings still return an individual cleanup function. Active branches and rows retain their own template scopes so they can be independently removed. Attribute and event bindings share prefix detection, path parsing, and authoring-attribute removal. `readBlock` returns a tuple rather than an object, consistent with the existing compact internal representations.
+Keep block extraction (`readBlock`) separate from activation (`bindIf`, `bindEach`, `bindText`, and `bindElement`). All binders remain at module scope. `bindTemplate` owns cleanup collection and rollback, passing its disposer array to `bindElement`, `bindIf`, and `bindEach`. Elements do not allocate another cleanup scope, and structural binders register their effect disposer followed by region cleanup directly, without wrapper callbacks. Each template wraps its parent defer function to skip callbacks after scope disposal. Binders receive this ordinary defer function; `bindElement` handles untracked ref invocation and cleanup registration itself. Refs must not synchronously dispose their own scope; text bindings still return an individual cleanup function. Active branches and rows retain their own template scopes so they can be independently removed. Attribute and event bindings share prefix detection, path parsing, and authoring-attribute removal. `readBlock` returns a tuple rather than an object, consistent with the existing compact internal representations.
 
 Measured with `npm run size -- --json`, including Preact Signals:
 
@@ -25,8 +25,10 @@ Measured with `npm run size -- --json`, including Preact Signals:
 | Pass template disposers to `bindIf`/`bindEach`; register effect and clear directly | 3,539 bytes | 9,608 bytes |
 | Share template disposal state; restore nested-template exclusion | 3,577 bytes | 9,643 bytes |
 | Move ref disposal checks into the template-owned defer wrapper | 3,580 bytes | 9,639 bytes |
+| Remove support for synchronous scope disposal within refs | 3,548 bytes | 9,631 bytes |
+| Guard ordinary defer callbacks at template scope; keep ref handling in `bindElement` | 3,573 bytes | 9,630 bytes |
 
-The current version is 25 minified bytes and 30 Brotli bytes larger than before helper extraction. Shared template disposal state avoids per-element lifecycle allocations, and the inline nested-template exclusion preserves the existing inert-template behavior. All 187 browser tests and `tsc --noEmit` pass, including same-element binding rollback and cleanup returned after a ref destroys its app.
+The current version is 16 minified bytes and 23 Brotli bytes larger than before helper extraction. Shared template disposal state avoids per-element lifecycle allocations, and the inline nested-template exclusion preserves the existing inert-template behavior. All 186 browser tests and `tsc --noEmit` pass, including same-element binding rollback.
 
 ## Text binding implementation
 
