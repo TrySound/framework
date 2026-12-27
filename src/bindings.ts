@@ -1,4 +1,4 @@
-import { batch, effect, signal, Signal, untracked } from "@preact/signals-core";
+import { effect, signal, Signal, untracked } from "@preact/signals-core";
 
 const parsePath = (instruction: string): string[] => instruction.trim().split(".");
 
@@ -137,7 +137,7 @@ type Branch = [condition: string[] | undefined, content: DocumentFragment];
 const invalid: (node: Node) => never = (node) => {
   throw new Error(
     `Invalid block marker "${node.nodeValue}". Check nesting and shared parent; ` +
-    "use explicit tbody and closing tags.",
+      "use explicit tbody and closing tags.",
   );
 };
 
@@ -195,23 +195,20 @@ const bindEach = (
           throw new Error("Duplicate each keys: keys must be unique within their loop.");
         }
 
-        // Batch retained locals; refs run only after reconciliation.
+        // The enclosing effect batches retained locals; refs wait for reconciliation.
         untracked(() => {
           const [deferRefs, execute] = createDeferred(defer);
 
-          batch(() => {
-            if (!items.length) {
-              if (disposeEmpty) return;
-              clear();
-              if (emptyBranch) {
-                const [, emptyContent] = emptyBranch;
-                const fragment = emptyContent.cloneNode(true) as DocumentFragment;
-                disposeEmpty = bindTemplate(fragment, scopes, deferRefs);
-                end.before(fragment);
-              }
-              return;
+          if (!items.length) {
+            if (disposeEmpty) return;
+            clear();
+            if (emptyBranch) {
+              const [, emptyContent] = emptyBranch;
+              const fragment = emptyContent.cloneNode(true) as DocumentFragment;
+              disposeEmpty = bindTemplate(fragment, scopes, deferRefs);
+              end.before(fragment);
             }
-
+          } else {
             if (disposeEmpty) clear();
             const next = new Map<unknown, Iteration>();
             items.forEach((item, index) => {
@@ -272,7 +269,7 @@ const bindEach = (
               }
               anchor = row.start;
             }
-          });
+          }
 
           execute();
         });
