@@ -181,6 +181,24 @@ describe("element refs", () => {
     expect(host.querySelector("i")).toBeNull();
   });
 
+  it("immediately cleans a ref returned after its callback destroys the app", () => {
+    const visible = signal(false);
+    const cleanup = vi.fn();
+    const attach = vi.fn(() => {
+      app?.destroy();
+      return cleanup;
+    });
+    mount('<?if visible><i @ref="attach"></i><?endif>', { visible, attach });
+
+    visible.value = true;
+
+    expect(attach).toHaveBeenCalledTimes(1);
+    expect(cleanup).toHaveBeenCalledTimes(1);
+    expect(host.querySelector("i")).toBeNull();
+    app?.destroy();
+    expect(cleanup).toHaveBeenCalledTimes(1);
+  });
+
   it.each(["if", "each"])("keeps a later %s scope rendered when a ref throws", (kind) => {
     const report = vi.spyOn(console, "error").mockImplementation(() => {});
     const visible = signal(false);

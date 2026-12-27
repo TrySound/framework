@@ -225,6 +225,35 @@ describe("event listeners", () => {
     expect(seen).toEqual(["b", "a"]);
   });
 
+  it("rolls back earlier attributes when binding the same element fails", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const add = vi.spyOn(Element.prototype, "addEventListener");
+    const handle = vi.fn();
+    const title = signal("initial");
+    const readTitle = vi.fn(() => title.value);
+    const error = new Error("attribute failed");
+    mount('<button @click="handle" :title="title" :data-fail="fail"></button>', {
+      handle,
+      get title() {
+        return readTitle();
+      },
+      get fail() {
+        throw error;
+      },
+    });
+    const index = add.mock.calls.findIndex(([name]) => name === "click");
+    const button = add.mock.instances[index] as HTMLButtonElement;
+    assert(button);
+
+    button.click();
+    title.value = "changed";
+    expect(handle).not.toHaveBeenCalled();
+    expect(readTitle).toHaveBeenCalledTimes(1);
+    expect(button.title).toBe("initial");
+    expect(host.querySelector("button")).toBeNull();
+    expect(warn).toHaveBeenCalledWith('App "events" was not mounted:', error);
+  });
+
   it("removes listeners from partially bound scopes on mount failure", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const add = vi.spyOn(Element.prototype, "addEventListener");

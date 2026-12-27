@@ -10,6 +10,24 @@ Retain only the two marker references, not a snapshot of rendered nodes. On dest
 
 Measured with `npm run size` (including Preact Signals): app boundaries change the text-binding baseline from 2.10 to 2.16 kB Brotli, and 5.91 to 6.07 kB minified.
 
+## Template binding structure and size
+
+Keep block extraction (`readBlock`) separate from activation (`bindIf`, `bindEach`, `bindText`, and `bindElement`). All binders remain at module scope. `bindTemplate` owns cleanup collection and rollback, passing its disposer array to `bindElement`, `bindIf`, and `bindEach`. Elements do not allocate another cleanup scope, and structural binders register their effect disposer followed by region cleanup directly, without wrapper callbacks. A template-owned deferred-ref wrapper checks disposal before invoking refs and immediately runs returned cleanup if the ref disposed its scope, avoiding per-element disposal state or a passed state getter; text bindings still return an individual cleanup function. Active branches and rows retain their own template scopes so they can be independently removed. Attribute and event bindings share prefix detection, path parsing, and authoring-attribute removal. `readBlock` returns a tuple rather than an object, consistent with the existing compact internal representations.
+
+Measured with `npm run size -- --json`, including Preact Signals:
+
+| Version | Minified + Brotli | Minified |
+| --- | ---: | ---: |
+| Before helper extraction (`5703846`) | 3,550 bytes | 9,614 bytes |
+| Extracted helpers, before size optimization | 3,610 bytes | 9,801 bytes |
+| Shared rollback helper, tuple block result, shared attribute parsing, if-based dispatch | 3,573 bytes | 9,664 bytes |
+| Pass template disposers directly to `bindElement`; remove shared rollback helper | 3,558 bytes | 9,632 bytes |
+| Pass template disposers to `bindIf`/`bindEach`; register effect and clear directly | 3,539 bytes | 9,608 bytes |
+| Share template disposal state; restore nested-template exclusion | 3,577 bytes | 9,643 bytes |
+| Move ref disposal checks into the template-owned defer wrapper | 3,580 bytes | 9,639 bytes |
+
+The current version is 25 minified bytes and 30 Brotli bytes larger than before helper extraction. Shared template disposal state avoids per-element lifecycle allocations, and the inline nested-template exclusion preserves the existing inert-template behavior. All 187 browser tests and `tsc --noEmit` pass, including same-element binding rollback and cleanup returned after a ref destroys its app.
+
 ## Text binding implementation
 
 While binding a cloned template, replace a recognized `bind` instruction with a text node. A framework-owned effect updates that node's data when its dependencies change. Keep the text node as the stable update target; no separate binding marker or node replacement is needed for subsequent updates.
