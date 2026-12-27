@@ -27,8 +27,9 @@ Measured with `npm run size -- --json`, including Preact Signals:
 | Move ref disposal checks into the template-owned defer wrapper | 3,580 bytes | 9,639 bytes |
 | Remove support for synchronous scope disposal within refs | 3,548 bytes | 9,631 bytes |
 | Guard ordinary defer callbacks at template scope; keep ref handling in `bindElement` | 3,573 bytes | 9,630 bytes |
+| Use optional chaining in path resolution; share structural region removal | 3,554 bytes | 9,573 bytes |
 
-The current version is 16 minified bytes and 23 Brotli bytes larger than before helper extraction. Shared template disposal state avoids per-element lifecycle allocations, and the inline nested-template exclusion preserves the existing inert-template behavior. All 186 browser tests and `tsc --noEmit` pass, including same-element binding rollback.
+Optional chaining replaces manual null checks in path resolution, and `bindIf`/`bindEach` share the same anchor-preserving DOM-removal helper. Child bindings are still disposed before region removal. Together these changes save 57 minified bytes and 19 Brotli bytes versus the preceding version. The current version is 41 minified bytes smaller and 4 Brotli bytes larger than before helper extraction. Shared template disposal state avoids per-element lifecycle allocations, and the inline nested-template exclusion preserves the existing inert-template behavior. All 186 browser tests and `tsc --noEmit` pass, including same-element binding rollback.
 
 ## Text binding implementation
 

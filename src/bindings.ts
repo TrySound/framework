@@ -73,18 +73,10 @@ const resolve = (scopes: object[], segments: string[]) => {
       value = value.value;
     }
 
-    if (value == null) {
-      return undefined;
-    }
-
-    value = (value as Record<string, unknown>)[segment];
+    value = (value as Scope | undefined)?.[segment];
   }
 
-  if (value instanceof Signal) {
-    value = value.value;
-  }
-
-  return value;
+  return value instanceof Signal ? value.value : value;
 };
 
 const parseMarker = (node: Node): [string, string] | undefined => {
@@ -145,8 +137,14 @@ type Branch = [condition: string[] | undefined, content: DocumentFragment];
 const invalid: (node: Node) => never = (node) => {
   throw new Error(
     `Invalid block marker "${node.nodeValue}". Check nesting and shared parent; ` +
-      "use explicit tbody and closing tags.",
+    "use explicit tbody and closing tags.",
   );
+};
+
+const removeRegion = (start: Node, end: ChildNode) => {
+  while (start.nextSibling && start.nextSibling !== end) {
+    start.nextSibling.remove();
+  }
 };
 
 type Iteration = {
@@ -176,7 +174,7 @@ const bindEach = (
     rows.clear();
     disposeEmpty?.();
     disposeEmpty = undefined;
-    while (start.nextSibling && start.nextSibling !== end) start.nextSibling.remove();
+    removeRegion(start, end);
   };
 
   const localScope = (item: unknown, index: unknown): Scope => ({
@@ -361,9 +359,7 @@ const bindIf = (
     disposeBranch?.();
     disposeBranch = undefined;
 
-    while (start.nextSibling && start.nextSibling !== end) {
-      start.nextSibling.remove();
-    }
+    removeRegion(start, end);
   };
 
   disposers.push(
@@ -436,7 +432,11 @@ const bindElement = (
   }
 };
 
-export const bindTemplate = (root: DocumentFragment, scopes: object[], parentDefer: Defer): Cleanup => {
+export const bindTemplate = (
+  root: DocumentFragment,
+  scopes: object[],
+  parentDefer: Defer,
+): Cleanup => {
   const disposers: Cleanup[] = [];
   let disposed = false;
   const dispose = () => {
