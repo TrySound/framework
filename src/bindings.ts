@@ -206,11 +206,12 @@ const bindEach = (
         // Track only the source and key paths, not row bindings.
         const source = resolve(scopes, sourcePath);
         const items: unknown[] = Array.isArray(source) ? source : [];
-        const keys =
+        let keys =
           keyPath &&
           items.map((item, index) => resolve([localScope(item, index), ...scopes], keyPath));
         if (keys && new Set(keys).size !== keys.length) {
-          throw new Error("Duplicate each keys: keys must be unique within their loop.");
+          console.error("Duplicate each keys: keys must be unique within their loop.");
+          keys = undefined;
         }
 
         // The enclosing effect batches retained locals; refs wait for reconciliation.

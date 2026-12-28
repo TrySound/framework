@@ -215,15 +215,43 @@ describe("iteration blocks", () => {
     expect(host.textContent).toBe("B");
   });
 
-  it("rejects duplicate keys on updates, clears the region, and recovers", () => {
-    const items = signal([{ id: 1 }, { id: 2 }]);
-    mount("<?each items as item (item.id)><p><?bind item.id></p><?endeach><b>Safe</b>", { items });
+  it("reports duplicate keys on updates, falls back to indexes, and recovers", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const items = signal([{ id: 0 }, { id: 1 }]);
+    const label = signal("Safe");
+    mount("<?each items as item (item.id)><p><?bind item.id></p><?endeach><b><?bind label></b>", {
+      items,
+      label,
+    });
+    const paragraphs = [...host.querySelectorAll("p")];
     expect(() => {
       items.value = [{ id: 1 }, { id: 1 }];
-    }).toThrow("Duplicate each keys");
-    expect(host.textContent).toBe("Safe");
+    }).not.toThrow();
+    expect(error).toHaveBeenCalledExactlyOnceWith(
+      "Duplicate each keys: keys must be unique within their loop.",
+    );
+    expect(host.textContent).toBe("11Safe");
+    expect([...host.querySelectorAll("p")]).toEqual(paragraphs);
+    label.value = "Still working";
+    expect(host.textContent).toBe("11Still working");
+    items.value = [{ id: 2 }, { id: 2 }];
+    expect(host.textContent).toBe("22Still working");
+    expect([...host.querySelectorAll("p")]).toEqual(paragraphs);
     items.value = [{ id: 3 }];
-    expect(host.textContent).toBe("3Safe");
+    expect(host.textContent).toBe("3Still working");
+  });
+
+  it("reports duplicate keys on mount and renders all rows using indexes", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const items = signal([{ id: 1 }, { id: 1 }]);
+    mount("<?each items as item (item.id)><p><?bind item.id></p><?endeach><b>Safe</b>", { items });
+    expect(error).toHaveBeenCalledExactlyOnceWith(
+      "Duplicate each keys: keys must be unique within their loop.",
+    );
+    expect(host.textContent).toBe("11Safe");
+    expect(host.querySelectorAll("p")).toHaveLength(2);
+    items.value = [{ id: 2 }];
+    expect(host.textContent).toBe("2Safe");
   });
 
   it("cleans up partial failed rows and recovers on a later update", () => {
