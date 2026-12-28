@@ -1,19 +1,19 @@
 {
-  "name": "framework",
+  "name": "hayloft",
   "version": "1.0.0",
-  "description": "",
+  "description": "Bindings, conditions, and lists for native HTML. No build step required.",
   "type": "module",
-  "main": "./lib/framework.mjs",
-  "types": "./lib/framework.d.mts",
+  "main": "./lib/hayloft.mjs",
+  "types": "./lib/hayloft.d.mts",
   "exports": {
     ".": {
-      "types": "./lib/framework.d.mts",
-      "import": "./lib/framework.mjs"
+      "types": "./lib/hayloft.d.mts",
+      "import": "./lib/hayloft.mjs"
     }
   },
   "files": ["lib"],
   "scripts": {
-    "build": "tsdown --entry.framework src/app.ts --out-dir lib --format esm --dts",
+    "build": "tsdown --entry.hayloft src/hayloft.ts --out-dir lib --format esm --dts",
     "size": "size-limit",
     "test": "vitest run",
     "test:install": "playwright install chromium"
@@ -21,12 +21,12 @@
   "size-limit": [
     {
       "name": "defineApp (minified + Brotli)",
-      "path": "src/app.ts",
+      "path": "src/hayloft.ts",
       "import": "{ defineApp }"
     },
     {
       "name": "defineApp (minified)",
-      "path": "src/app.ts",
+      "path": "src/hayloft.ts",
       "import": "{ defineApp }",
       "brotli": false
     }

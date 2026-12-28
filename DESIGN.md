@@ -1,4 +1,4 @@
-# Reactive template framework — design
+# Hayloft — design
 
 Status: app mounting, destruction, signal-backed text and attribute/property bindings, if/else-if/else blocks, each blocks, event listeners, and element refs implemented.
 
@@ -25,10 +25,7 @@ The framework requires no build step. Its defining constraint is that template v
 `defineApp(name, factory)` immediately mounts the uniquely named matching template and returns a handle with `destroy()`. The template marker below, `data-app`, is the working spelling.
 
 ```js
-import { signal } from '@preact/signals-core';
-import { defineApp, onDestroy } from 'framework';
-
-// "framework" is a placeholder package name.
+import { defineApp, onDestroy, signal } from 'hayloft';
 const app = defineApp('todos', () => {
   const draft = signal('');
   const todos = signal([]);
@@ -150,7 +147,7 @@ Derived logic belongs in JavaScript. No `eval` or `new Function` is needed for p
 
 ## Reactivity
 
-Use explicit signals from `@preact/signals-core`.
+Use explicit Preact Signals, bundled and re-exported by `hayloft`. Import `signal`, `computed`, `effect`, `batch`, and `untracked` from `hayloft` so application state and runtime bindings share the same Signals instance.
 
 ```js
 const count = signal(0);
