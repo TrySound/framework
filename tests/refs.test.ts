@@ -112,7 +112,8 @@ describe("element refs", () => {
     expect(cleanup).toHaveBeenCalledTimes(3);
   });
 
-  it("resolves scoped and app callbacks, ignores invalid paths, and does not track ref reads", () => {
+  it("resolves scoped callbacks, reports non-functions, and does not track ref reads", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const visible = signal(true);
     const read = signal(0);
     const attach = vi.fn(() => {
@@ -126,10 +127,16 @@ describe("element refs", () => {
       {
         visible,
         items: [{ attach: local }],
-        actions: { attach },
+        actions: { attach, "attach()": undefined },
+        missing: undefined,
         value: 42,
       },
     );
+    expect(error.mock.calls).toEqual([
+      ['Binding "missing" must be a function.'],
+      ['Binding "value" must be a function.'],
+      ['Binding "actions.attach()" must be a function.'],
+    ]);
     expect(attach).toHaveBeenCalledTimes(1);
     expect(local).toHaveBeenCalledExactlyOnceWith(host.querySelector("i"));
     read.value++;

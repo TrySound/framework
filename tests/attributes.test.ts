@@ -45,6 +45,7 @@ describe("attribute bindings", () => {
     const value = signal<unknown>(false);
     mount('<p title="old" :title="value" :aria-expanded="value" :data-missing="missing"></p>', {
       value,
+      missing: undefined,
     });
     const element = host.querySelector("p");
     assert(element);

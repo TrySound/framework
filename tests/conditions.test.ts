@@ -162,7 +162,7 @@ describe("conditional blocks", () => {
   it("supports legacy comments, optional terminators, and whitespace in else-if", () => {
     mount(
       "<!--?if missing?-->No<!--?else if\tuser.name?--><p>Yes</p><!--?else?-->No<!--?endif?-->",
-      { user: { name: "Ada" } },
+      { missing: undefined, user: { name: "Ada" } },
     );
     expect(host.textContent).toBe("Yes");
   });
@@ -228,7 +228,10 @@ describe("conditional blocks", () => {
   });
 
   it("reads literal else-if paths", () => {
-    mount("<?if visible>No<?else if count + 1>Yes<?endif>", { "count + 1": true });
+    mount("<?if visible>No<?else if count + 1>Yes<?endif>", {
+      visible: undefined,
+      "count + 1": true,
+    });
     expect(host.textContent).toBe("Yes");
   });
 

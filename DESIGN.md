@@ -129,7 +129,7 @@ A value is a dot-separated property path. The runtime:
 Consequences:
 
 - `user.profile.name` behaves like a null-safe property traversal.
-- A missing text value renders as empty text.
+- An explicitly undefined text value renders as empty text; absent properties report a binding error.
 - Loop locals can shadow outer names.
 - `todos.length` reads the array length; `todos.length > 0` looks up a literal `length > 0` property rather than evaluating a comparison.
 - `<?bind path>` creates text, never raw HTML.
@@ -224,7 +224,7 @@ The `@` prefix declares callbacks. Names represent ordinary DOM events except fo
 ```
 
 - The binding value is a path, not an expression or call (for example `@click="actions.remove"`).
-- Resolve it once when binding the element using the same path rules as attributes: nearest loop scope first, then the app object, with signal unwrapping and null-safe traversal. Resolution is untracked; handlers remain static for the element's lifetime, including retained loop rows. Missing or non-function values are ignored.
+- Resolve it once when binding the element using the same path rules as attributes: nearest loop scope first, then the app object, with signal unwrapping and null-safe traversal. Resolution is untracked; handlers remain static for the element's lifetime, including retained loop rows. Non-function values (including undefined and null) log a console error and are not registered; the rest of the app continues mounting. Absent properties also report a binding error.
 - Register the resolved callback directly with `addEventListener`; ordinary DOM callback `this` behavior applies (the current element).
 - Remove event authoring attributes from the rendered clone, not the source template. Remove listeners when their rendered scope is disposed.
 - Pass the normal DOM event, without injected arguments or loop context.
@@ -270,7 +270,7 @@ defineApp('editor', () => {
 });
 ```
 
-- `@ref` names a callback path resolved once when the element is bound, using the same nearest-loop-scope, enclosing-scope, then app lookup as events. It is not an expression or a dynamically rebound handler.
+- `@ref` names a callback path resolved once when the element is bound, using the same nearest-loop-scope, enclosing-scope, then app lookup as events. It is not an expression or a dynamically rebound handler. Like event handlers, refs must resolve to functions; non-function values log a console error and are skipped without stopping the app.
 - Unlike event callbacks, the method receives the actual element, not an event. No framework-specific `this` binding is introduced.
 - Invoke it synchronously after the rendered scope and its ancestors are inserted and its initial bindings and event listeners are installed. New iteration refs wait until row reconciliation finishes. Attachment means insertion into the owning rendered region, not an `isConnected` check.
 - Invoke it outside reactive dependency tracking. Signal reads inside the callback do not subscribe the ref or cause it to rerun.
@@ -341,7 +341,7 @@ Adapt [Svelte's each-header structure](https://svelte.dev/docs/svelte/each): a s
 
 - The source is a path.
 - Only arrays are iterated.
-- Empty arrays, missing values, null, and non-arrays produce zero iterations.
+- Empty arrays, undefined values, null, and non-arrays produce zero iterations.
 - The item name is a local binding.
 - The optional index is zero-based and updates after insertion, removal, or reordering.
 - Nested loops have independent lexical scopes.
@@ -449,7 +449,7 @@ Build tools, HTML minifiers, and sanitizers must preserve framework markers, inc
 
 - `<?bind path>` inserts text, not executable HTML.
 - Template resolution does not evaluate arbitrary JavaScript.
-- Paths are trimmed and split on dots, with each segment treated as a literal property name. Resolution uses normal JavaScript property lookup, including inherited properties and getters, without reserving property names or validating path syntax. Missing paths resolve to `undefined`; expressions and bracket notation are not evaluated. Path diagnostics belong in tooling, not the runtime.
+- Paths are trimmed and split on dots, with each segment treated as a literal property name. Resolution uses normal JavaScript property lookup, including inherited properties and getters, without reserving property names or validating path syntax. Absent root or nested properties log a console error with the path only through the missing segment (for example, `Binding "user.profile" not found.`), then resolve to `undefined` without preventing the app from mounting. Existing properties set to `undefined` are valid, and nullish intermediates still yield `undefined`; expressions and bracket notation are not evaluated.
 - Attribute binding is not a general sanitizer for untrusted URLs or content.
 - Trusted application templates are the initial authoring model.
 

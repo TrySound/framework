@@ -68,12 +68,30 @@ const resolve = (scopes: object[], segments: string[]) => {
   const [name = ""] = segments;
   let value: unknown = scopes.find((scope) => name in scope);
 
-  for (const segment of segments) {
+  const missing = (index: number): undefined => {
+    console.error(`Binding "${segments.slice(0, index + 1).join(".")}" not found.`);
+
+    return undefined;
+  };
+
+  if (value === undefined) {
+    return missing(0);
+  }
+
+  for (const [index, segment] of segments.entries()) {
     if (value instanceof Signal) {
       value = value.value;
     }
 
-    value = (value as Scope | undefined)?.[segment];
+    if (value == null) {
+      return undefined;
+    }
+
+    if (!(segment in Object(value))) {
+      return missing(index);
+    }
+
+    value = (value as Scope)[segment];
   }
 
   return value instanceof Signal ? value.value : value;
@@ -424,6 +442,8 @@ const bindElement = (
           element.addEventListener(name, handler as EventListener);
           disposers.push(() => element.removeEventListener(name, handler as EventListener));
         }
+      } else {
+        console.error(`Binding "${path.join(".")}" must be a function.`);
       }
     }
   }

@@ -146,17 +146,50 @@ describe("event listeners", () => {
     expect(first).toHaveBeenCalledTimes(2);
   });
 
-  it("does not evaluate calls and safely ignores missing or non-function paths", () => {
+  it("does not evaluate calls and reports non-function handlers", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const handle = vi.fn();
     mount(
       '<button @click="handle()"></button><button @click="missing.handle"></button><button @click="value"></button>',
       {
         handle,
+        "handle()": undefined,
+        missing: undefined,
         value: 42,
       },
     );
     for (const button of host.querySelectorAll("button")) button.click();
     expect(handle).not.toHaveBeenCalled();
+    expect(error.mock.calls).toEqual([
+      ['Binding "handle()" must be a function.'],
+      ['Binding "missing.handle" must be a function.'],
+      ['Binding "value" must be a function.'],
+    ]);
+  });
+
+  describe.each(["click", "ref"])("@%s callback validation", (name) => {
+    it.each([undefined, null, false, 0, "callback", {}, signal(42)])(
+      "reports non-function value %s without stopping other bindings",
+      (invalid) => {
+        const error = vi.spyOn(console, "error").mockImplementation(() => {});
+        const valid = vi.fn();
+        const count = signal(1);
+        mount(
+          `<button @${name}="invalid"></button><button @${name}="valid"></button><output><?bind count></output>`,
+          { invalid, valid, count },
+        );
+        const buttons = host.querySelectorAll("button");
+        expect(buttons).toHaveLength(2);
+        if (name === "click") {
+          buttons[0]!.click();
+          buttons[1]!.click();
+        }
+        expect(valid).toHaveBeenCalledTimes(1);
+        expect(error).toHaveBeenCalledExactlyOnceWith('Binding "invalid" must be a function.');
+        count.value = 2;
+        expect(host.querySelector("output")?.textContent).toBe("2");
+      },
+    );
   });
 
   it("keeps nested templates inert and does not treat @ref as an event", () => {

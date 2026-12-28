@@ -62,9 +62,9 @@ describe("text bindings", () => {
     expect(host.querySelector("p")?.textContent).toBe("Lin");
   });
 
-  it("renders missing and null values as empty text and recovers when data appears", () => {
+  it("renders undefined and null values as empty text and recovers when data appears", () => {
     const user = signal<{ name: string | null } | null>(null);
-    mount("<p><?bind user.name><?bind missing></p>", { user });
+    mount("<p><?bind user.name><?bind missing></p>", { user, missing: undefined });
 
     expect(host.querySelector("p")?.textContent).toBe("");
     user.value = { name: "Ada" };
@@ -163,15 +163,68 @@ describe("text bindings", () => {
     },
   );
 
-  it.each(["count + 1", "user[0]", "user..name"])(
-    "renders missing path %s as empty text",
-    (path) => {
-      const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
-      mount(`<p><?bind ${path}></p>`, { count: 1, user: {} });
-      expect(warning).not.toHaveBeenCalled();
-      expect(host.querySelector("p")?.textContent).toBe("");
-    },
-  );
+  it.each([
+    ["count + 1", "count + 1"],
+    ["user[0]", "user[0]"],
+    ["user..name", "user."],
+    ["missing.profile.name", "missing"],
+    ["user.profile.name", "user.profile"],
+    ["user.user.name", "user.user"],
+  ])("reports missing path %s up to %s", (path, missingPath) => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    mount(`<p><?bind ${path}></p>`, { count: 1, user: {} });
+    expect(error).toHaveBeenCalledExactlyOnceWith(`Binding "${missingPath}" not found.`);
+    expect(host.querySelector("p")?.textContent).toBe("");
+  });
+
+  it.each([
+    ["<?bind missing>", "missing"],
+    ['<p :title="missing"></p>', "missing"],
+    ['<button @click="missing"></button>', "missing"],
+    ['<p @ref="missing"></p>', "missing"],
+    ["<?if missing><p>Yes</p><?endif>", "missing"],
+    ["<?each missing as item><p><?bind item></p><?endeach>", "missing"],
+    ["<?each items as item (item.missing)><p><?bind item></p><?endeach>", "item.missing"],
+    ["<?bind user.missing>", "user.missing"],
+  ])("reports absent properties in %s", (html, missingPath) => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const count = signal(1);
+    mount(`${html}<output><?bind count></output>`, { user: {}, items: [{}], count });
+    expect(error).toHaveBeenNthCalledWith(1, `Binding "${missingPath}" not found.`);
+    if (html.includes("@")) {
+      expect(error).toHaveBeenNthCalledWith(2, `Binding "${missingPath}" must be a function.`);
+      expect(error).toHaveBeenCalledTimes(2);
+    } else {
+      expect(error).toHaveBeenCalledTimes(1);
+    }
+    expect(warning).not.toHaveBeenCalled();
+    expect(host.querySelector("output")?.textContent).toBe("1");
+    count.value = 2;
+    expect(host.querySelector("output")?.textContent).toBe("2");
+  });
+
+  it("accepts undefined properties and reads primitive properties", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    mount("<?bind user.name><?bind inherited><?bind title.length><?bind title.0>", {
+      user: { name: undefined },
+      title: "Ada",
+      inherited: undefined,
+    });
+    expect(error).not.toHaveBeenCalled();
+    expect(host.textContent).toBe("3A");
+  });
+
+  it("recovers when a missing reactive property becomes available", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const user = signal<{ name?: string }>({});
+    mount("<p><?bind user.name></p>", { user });
+    expect(error).toHaveBeenCalledExactlyOnceWith('Binding "user.name" not found.');
+    expect(host.querySelector("p")?.textContent).toBe("");
+    user.value = { name: "Ada" };
+    expect(host.querySelector("p")?.textContent).toBe("Ada");
+    expect(error).toHaveBeenCalledTimes(1);
+  });
 
   it("stops updating bindings when the app is destroyed", () => {
     const count = signal(1);
