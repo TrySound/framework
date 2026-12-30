@@ -3,17 +3,17 @@
   "version": "1.0.0",
   "description": "Bindings, conditions, and lists for native HTML. No build step required.",
   "type": "module",
-  "main": "./lib/hayloft.mjs",
-  "types": "./lib/hayloft.d.mts",
+  "main": "./dist/hayloft.mjs",
+  "types": "./dist/hayloft.d.mts",
   "exports": {
     ".": {
-      "types": "./lib/hayloft.d.mts",
-      "import": "./lib/hayloft.mjs"
+      "types": "./dist/hayloft.d.mts",
+      "import": "./dist/hayloft.mjs"
     }
   },
-  "files": ["lib"],
+  "files": ["dist"],
   "scripts": {
-    "build": "tsdown --entry.hayloft src/hayloft.ts --out-dir lib --format esm --dts",
+    "build": "tsdown src/hayloft.ts --dts --deps.always-bundle @preact/signals-core --deps.dts.always-bundle @preact/signals-core",
     "size": "size-limit",
     "test": "vitest run",
     "test:install": "playwright install chromium"
