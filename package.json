@@ -2,6 +2,9 @@
   "name": "hayloft",
   "version": "1.0.0",
   "description": "Bindings, conditions, and lists for native HTML. No build step required.",
+  "files": [
+    "dist"
+  ],
   "type": "module",
   "main": "./dist/hayloft.mjs",
   "types": "./dist/hayloft.d.mts",
@@ -11,12 +14,24 @@
       "import": "./dist/hayloft.mjs"
     }
   },
-  "files": ["dist"],
   "scripts": {
     "build": "tsdown src/hayloft.ts --dts --deps.always-bundle @preact/signals-core --deps.dts.always-bundle @preact/signals-core",
     "size": "size-limit",
     "test": "vitest run",
     "test:install": "playwright install chromium"
+  },
+  "dependencies": {
+    "@preact/signals-core": "^1.15.0"
+  },
+  "devDependencies": {
+    "@size-limit/preset-small-lib": "^14.3.0",
+    "@vitest/browser-playwright": "^5.1.2",
+    "oxfmt": "^0.84.0",
+    "playwright": "^1.66.1",
+    "size-limit": "^14.3.0",
+    "tsdown": "^0.23.13",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
   },
   "size-limit": [
     {
@@ -31,17 +46,7 @@
       "brotli": false
     }
   ],
-  "dependencies": {
-    "@preact/signals-core": "^1.15.0"
-  },
-  "devDependencies": {
-    "@size-limit/preset-small-lib": "^14.3.0",
-    "@vitest/browser-playwright": "^5.1.2",
-    "oxfmt": "^0.84.0",
-    "playwright": "^1.66.1",
-    "size-limit": "^14.3.0",
-    "tsdown": "^0.23.13",
-    "typescript": "^7.1.2",
-    "vitest": "^5.1.2"
-  }
+  "workspaces": [
+    "website"
+  ]
 }

@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Hayloft adds reactivity to HTML. Signals, text bindings, conditions, and lists without a build step."
+    />
+    <title>Hayloft — Adds reactivity to HTML.</title>
+  </head>
+  <body>
+    <header>
+      <h1>Hayloft</h1>
+      <p>Adds reactivity to HTML.</p>
+      <nav>
+        <a href="#examples">Get started</a>
+        <a href="https://github.com/TrySound/framework">GitHub</a>
+      </nav>
+      <pre><code>upm add hayloft</code></pre>
+    </header>
+    <main>
+      <section id="examples">
+        <h2>A counter</h2>
+        <template data-app="counter">
+          <button @click="decrement">−</button>
+          <span><?bind count></span>
+          <button @click="increment">+</button>
+        </template>
+        <pre><code>&lt;template data-app="counter"&gt;
+  &lt;button @click="decrement"&gt;−&lt;/button&gt;
+  &lt;span&gt;&lt;?bind count&gt;&lt;/span&gt;
+  &lt;button @click="increment"&gt;+&lt;/button&gt;
+&lt;/template&gt;
+
+&lt;script type="module"&gt;
+  import { defineApp, signal } from 'hayloft';
+
+  defineApp('counter', () =&gt; {
+    const count = signal(0);
+
+    return {
+      count,
+      decrement() {
+        count.value--;
+      },
+      increment() {
+        count.value++;
+      },
+    };
+  });
+&lt;/script&gt;</code></pre>
+      </section>
+      <section>
+        <h2>Features</h2>
+        <section>
+          <h3>Define signals in your script</h3>
+          <p>
+            A signal holds a value. Change it in JavaScript, and Hayloft updates the HTML that uses
+            it.
+          </p>
+          <pre><code>const name = signal('World');
+const visible = signal(true);
+const items = signal([
+  { id: 1, title: 'Apples' },
+  { id: 2, title: 'Pears' },
+]);
+
+return { name, visible, items };</code></pre>
+        </section>
+        <section>
+          <h3>Bind text to a signal</h3>
+          <pre><code>&lt;p&gt;Hello, &lt;?bind name&gt;.&lt;/p&gt;</code></pre>
+        </section>
+        <section>
+          <h3>Show content conditionally</h3>
+          <pre><code>&lt;?if visible&gt;
+  &lt;p&gt;Now you see me.&lt;/p&gt;
+&lt;?else&gt;
+  &lt;p&gt;Nothing to show.&lt;/p&gt;
+&lt;?endif&gt;</code></pre>
+        </section>
+        <section>
+          <h3>Render a list</h3>
+          <pre><code>&lt;ul&gt;
+  &lt;?each items as item (item.id)&gt;
+    &lt;li&gt;&lt;?bind item.title&gt;&lt;/li&gt;
+  &lt;?else&gt;
+    &lt;li&gt;No items yet.&lt;/li&gt;
+  &lt;?endeach&gt;
+&lt;/ul&gt;</code></pre>
+        </section>
+        <section>
+          <h3>Bind properties and handle events</h3>
+          <p>Use <code>:</code> for bindings and <code>@</code> for event handlers.</p>
+          <pre><code>&lt;input :value="name" @input="updateName"&gt;</code></pre>
+          <pre><code>function updateName(event) {
+  name.value = event.currentTarget.value;
+}</code></pre>
+        </section>
+      </section>
+      <section>
+        <h2>For small projects</h2>
+        <p>
+          Add a counter, a form, or a filterable list to an HTML page without turning the whole page
+          into an app.
+        </p>
+        <p>
+          Hayloft enhances regular HTML with <code>&lt;template&gt;</code> islands. No need to learn
+          new component syntax or set up a build step.
+        </p>
+        <pre><code>upm add hayloft</code></pre>
+      </section>
+    </main>
+    <footer>
+      <a href="https://github.com/TrySound/framework">GitHub</a>
+    </footer>
+    <script type="module" src="/main.ts"></script>
+  </body>
+</html>
