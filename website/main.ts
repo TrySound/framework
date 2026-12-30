@@ -1,3 +1,5 @@
+import { highlightCode } from "./highlighting";
+import "microlighter/themes/github.css";
 import { defineApp, signal } from "hayloft";
 
 defineApp("counter", () => {
@@ -13,3 +15,5 @@ defineApp("counter", () => {
     },
   };
 });
+
+void highlightCode();

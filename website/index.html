@@ -9,7 +9,7 @@
     />
     <title>Hayloft — Adds reactivity to HTML.</title>
   </head>
-  <body>
+  <body data-syntax-theme="github">
     <header>
       <h1>Hayloft</h1>
       <p>Adds reactivity to HTML.</p>
@@ -17,7 +17,7 @@
         <a href="#examples">Get started</a>
         <a href="https://github.com/TrySound/framework">GitHub</a>
       </nav>
-      <pre><code>upm add hayloft</code></pre>
+      <pre><code class="language-bash">upm add hayloft</code></pre>
     </header>
     <main>
       <section id="examples">
@@ -27,7 +27,7 @@
           <span><?bind count></span>
           <button @click="increment">+</button>
         </template>
-        <pre><code>&lt;template data-app="counter"&gt;
+        <pre><code class="language-html">&lt;template data-app="counter"&gt;
   &lt;button @click="decrement"&gt;−&lt;/button&gt;
   &lt;span&gt;&lt;?bind count&gt;&lt;/span&gt;
   &lt;button @click="increment"&gt;+&lt;/button&gt;
@@ -59,7 +59,7 @@
             A signal holds a value. Change it in JavaScript, and Hayloft updates the HTML that uses
             it.
           </p>
-          <pre><code>const name = signal('World');
+          <pre><code class="language-javascript">const name = signal('World');
 const visible = signal(true);
 const items = signal([
   { id: 1, title: 'Apples' },
@@ -70,11 +70,11 @@ return { name, visible, items };</code></pre>
         </section>
         <section>
           <h3>Bind text to a signal</h3>
-          <pre><code>&lt;p&gt;Hello, &lt;?bind name&gt;.&lt;/p&gt;</code></pre>
+          <pre><code class="language-html">&lt;p&gt;Hello, &lt;?bind name&gt;.&lt;/p&gt;</code></pre>
         </section>
         <section>
           <h3>Show content conditionally</h3>
-          <pre><code>&lt;?if visible&gt;
+          <pre><code class="language-html">&lt;?if visible&gt;
   &lt;p&gt;Now you see me.&lt;/p&gt;
 &lt;?else&gt;
   &lt;p&gt;Nothing to show.&lt;/p&gt;
@@ -82,7 +82,7 @@ return { name, visible, items };</code></pre>
         </section>
         <section>
           <h3>Render a list</h3>
-          <pre><code>&lt;ul&gt;
+          <pre><code class="language-html">&lt;ul&gt;
   &lt;?each items as item (item.id)&gt;
     &lt;li&gt;&lt;?bind item.title&gt;&lt;/li&gt;
   &lt;?else&gt;
@@ -93,8 +93,8 @@ return { name, visible, items };</code></pre>
         <section>
           <h3>Bind properties and handle events</h3>
           <p>Use <code>:</code> for bindings and <code>@</code> for event handlers.</p>
-          <pre><code>&lt;input :value="name" @input="updateName"&gt;</code></pre>
-          <pre><code>function updateName(event) {
+          <pre><code class="language-html">&lt;input :value="name" @input="updateName"&gt;</code></pre>
+          <pre><code class="language-javascript">function updateName(event) {
   name.value = event.currentTarget.value;
 }</code></pre>
         </section>
@@ -109,7 +109,7 @@ return { name, visible, items };</code></pre>
           Hayloft enhances regular HTML with <code>&lt;template&gt;</code> islands. No need to learn
           new component syntax or set up a build step.
         </p>
-        <pre><code>upm add hayloft</code></pre>
+        <pre><code class="language-bash">upm add hayloft</code></pre>
       </section>
     </main>
     <footer>
