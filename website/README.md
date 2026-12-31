@@ -1,6 +1,6 @@
 # Website
 
-Unstyled static Vite site in the private `hayloft-website` workspace. Vite is a dependency of this workspace. The counter uses the local Hayloft source through the alias in `website/vite.config.ts`.
+Static Vite site in the private `hayloft-website` workspace. Vite is a dependency of this workspace. The counter uses the local Hayloft source through the alias in `website/vite.config.ts`.
 
 Run from the repository root:
 
@@ -19,3 +19,7 @@ upm run -w website preview
 From `website/`, use `upm run dev`, `upm run build`, or `upm run preview` directly.
 
 Deploy `website/dist/` to a static host.
+
+Shared styles live in `website/styles.css`. Styling uses classes, apart from page tokens/defaults and Microlighter highlight pseudos. Comic Neue is served locally from `website/public/fonts/`, with its license alongside it. The page uses a centered single column with a 48rem maximum container width. The compact demo sits above its source and reserves 112px before mounting.
+
+Layout uses standalone `.stack` (24px gaps), `.stack-sm` (12px gaps), `.stack-lg` (48px gaps), and `.row`. Sections are separated by native `<hr class="rule">` elements. Standalone `.code-md` keeps code left-aligned at 16px within the constrained column; `.code-lg` keeps install commands at 18px. Neither code size requires a `.code` class, and sized stacks do not require `.stack`.

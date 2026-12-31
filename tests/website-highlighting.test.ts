@@ -8,10 +8,10 @@ afterEach(() => {
   CSS.highlights.clear();
 });
 
-const highlight = async (source: string) => {
+const highlight = async (source: string, language = "html") => {
   host = document.createElement("pre");
   const code = document.createElement("code");
-  code.className = "language-html";
+  code.className = `language-${language}`;
   code.textContent = source;
   host.append(code);
   document.body.append(host);
@@ -36,10 +36,26 @@ it("highlights Hayloft instructions, paths, loop locals, and both endings", asyn
   const code = await highlight(source);
 
   expect(tokens("keyword")).toEqual([
-    "bind", "if", "else", "if", "else", "endif", "each", "as", "bind", "endeach",
+    "bind",
+    "if",
+    "else",
+    "if",
+    "else",
+    "endif",
+    "each",
+    "as",
+    "bind",
+    "endeach",
   ]);
   expect(tokens("variable")).toEqual([
-    "user.name", "visible", "failed", "items", "item", "index", "item.id", "item.title",
+    "user.name",
+    "visible",
+    "failed",
+    "items",
+    "item",
+    "index",
+    "item.id",
+    "item.title",
   ]);
   expect(tokens("punctuation")).toContain("<?");
   expect(tokens("punctuation")).toContain("?>");
@@ -54,7 +70,12 @@ it("highlights events and refs alongside native and bound HTML attributes", asyn
 <button @click=save title="Save">Save</button>`);
 
   expect(tokens("attribute-name")).toEqual([
-    ":value", "@input", "@ref", "disabled", "@click", "title",
+    ":value",
+    "@input",
+    "@ref",
+    "disabled",
+    "@click",
+    "title",
   ]);
   expect(tokens("attribute-value")).toEqual(["name", "updateName", "attach", "save", "Save"]);
   expect(tokens("tag")).toEqual(["input", "button", "button"]);
@@ -70,4 +91,12 @@ it("keeps instruction-like text in comments, raw text, and script strings in its
   expect(tokens("keyword")).not.toContain("each");
   expect(tokens("keyword")).not.toContain("bind");
   expect(tokens("string")).toContain('"<?bind example>"');
+});
+
+it("highlights upm commands in Bash examples", async () => {
+  const code = await highlight("upm add hayloft", "bash");
+  expect(tokens("function")).toEqual(["upm"]);
+  expect(tokens("keyword")).toEqual(["add"]);
+  expect(code.textContent).toBe("upm add hayloft");
+  expect(code.children.length).toBe(0);
 });

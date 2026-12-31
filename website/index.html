@@ -7,27 +7,49 @@
       name="description"
       content="Hayloft adds reactivity to HTML. Signals, text bindings, conditions, and lists without a build step."
     />
+    <link
+      rel="preload"
+      href="/fonts/comic-neue-regular.ttf"
+      as="font"
+      type="font/ttf"
+      crossorigin
+    />
+    <link rel="preload" href="/fonts/comic-neue-bold.ttf" as="font" type="font/ttf" crossorigin />
+    <link rel="stylesheet" href="/styles.css" />
     <title>Hayloft — Adds reactivity to HTML.</title>
   </head>
-  <body data-syntax-theme="github">
-    <header>
-      <h1>Hayloft</h1>
-      <p>Adds reactivity to HTML.</p>
-      <nav>
-        <a href="#examples">Get started</a>
-        <a href="https://github.com/TrySound/framework">GitHub</a>
-      </nav>
-      <pre><code class="language-bash">upm add hayloft</code></pre>
-    </header>
-    <main>
-      <section id="examples">
-        <h2>A counter</h2>
-        <template data-app="counter">
-          <button @click="decrement">−</button>
-          <span><?bind count></span>
-          <button @click="increment">+</button>
-        </template>
-        <pre><code class="language-html">&lt;template data-app="counter"&gt;
+  <body>
+    <div class="container stack-lg">
+      <header class="stack center">
+        <h1 class="display">Hayloft</h1>
+        <p class="subheading">Adds reactivity to HTML.</p>
+        <nav class="row">
+          <a class="button" href="#examples">Get started</a>
+          <a class="button" href="https://github.com/TrySound/hayloft">GitHub</a>
+        </nav>
+        <pre
+          class="code-lg frame"
+          tabindex="0"
+        ><code class="language-bash">upm add hayloft</code></pre>
+      </header>
+      <main class="stack-lg">
+        <hr class="rule" />
+        <section id="examples" class="stack">
+          <h2 class="heading">A counter</h2>
+          <div class="stack-sm">
+            <div class="preview frame">
+              <template data-app="counter">
+                <div class="row">
+                  <button class="button" @click="decrement">−</button>
+                  <span class="value"><?bind count></span>
+                  <button class="button" @click="increment">+</button>
+                </div>
+              </template>
+            </div>
+            <pre
+              class="code-md frame"
+              tabindex="0"
+            ><code class="language-html">&lt;template data-app="counter"&gt;
   &lt;button @click="decrement"&gt;−&lt;/button&gt;
   &lt;span&gt;&lt;?bind count&gt;&lt;/span&gt;
   &lt;button @click="increment"&gt;+&lt;/button&gt;
@@ -38,83 +60,83 @@
 
   defineApp('counter', () =&gt; {
     const count = signal(0);
-
     return {
       count,
-      decrement() {
-        count.value--;
-      },
-      increment() {
-        count.value++;
-      },
+      decrement: () =&gt; count.value--,
+      increment: () =&gt; count.value++,
     };
   });
 &lt;/script&gt;</code></pre>
-      </section>
-      <section>
-        <h2>Features</h2>
-        <section>
-          <h3>Define signals in your script</h3>
-          <p>
-            A signal holds a value. Change it in JavaScript, and Hayloft updates the HTML that uses
-            it.
-          </p>
-          <pre><code class="language-javascript">const name = signal('World');
-const visible = signal(true);
-const items = signal([
-  { id: 1, title: 'Apples' },
-  { id: 2, title: 'Pears' },
-]);
-
-return { name, visible, items };</code></pre>
+          </div>
         </section>
-        <section>
-          <h3>Bind text to a signal</h3>
-          <pre><code class="language-html">&lt;p&gt;Hello, &lt;?bind name&gt;.&lt;/p&gt;</code></pre>
-        </section>
-        <section>
-          <h3>Show content conditionally</h3>
-          <pre><code class="language-html">&lt;?if visible&gt;
+        <hr class="rule" />
+        <section class="stack-lg">
+          <h2 class="heading">Features</h2>
+          <section class="stack-sm">
+            <h3 class="subheading">Define signals in your script</h3>
+            <p class="text">
+              A signal holds a value. Change it in JavaScript, and Hayloft updates the HTML that
+              uses it.
+            </p>
+            <pre
+              class="code-md frame"
+              tabindex="0"
+            ><code class="language-javascript">const name = signal('John');</code></pre>
+          </section>
+          <section class="stack-sm">
+            <h3 class="subheading">Bind text to a signal</h3>
+            <pre
+              class="code-md frame"
+              tabindex="0"
+            ><code class="language-html">&lt;p&gt;Hello, &lt;?bind name&gt;.&lt;/p&gt;</code></pre>
+          </section>
+          <section class="stack-sm">
+            <h3 class="subheading">Show content conditionally</h3>
+            <pre class="code-md frame" tabindex="0"><code class="language-html">&lt;?if visible&gt;
   &lt;p&gt;Now you see me.&lt;/p&gt;
 &lt;?else&gt;
   &lt;p&gt;Nothing to show.&lt;/p&gt;
 &lt;?endif&gt;</code></pre>
-        </section>
-        <section>
-          <h3>Render a list</h3>
-          <pre><code class="language-html">&lt;ul&gt;
+          </section>
+          <section class="stack-sm">
+            <h3 class="subheading">Render a list</h3>
+            <pre class="code-md frame" tabindex="0"><code class="language-html">&lt;ul&gt;
   &lt;?each items as item (item.id)&gt;
     &lt;li&gt;&lt;?bind item.title&gt;&lt;/li&gt;
   &lt;?else&gt;
     &lt;li&gt;No items yet.&lt;/li&gt;
   &lt;?endeach&gt;
 &lt;/ul&gt;</code></pre>
+          </section>
+          <section class="stack-sm">
+            <h3 class="subheading">Bind properties and handle events</h3>
+            <pre
+              class="code-md frame"
+              tabindex="0"
+            ><code class="language-html">&lt;input :value="name" @input="updateName"&gt;</code></pre>
+          </section>
         </section>
-        <section>
-          <h3>Bind properties and handle events</h3>
-          <p>Use <code>:</code> for bindings and <code>@</code> for event handlers.</p>
-          <pre><code class="language-html">&lt;input :value="name" @input="updateName"&gt;</code></pre>
-          <pre><code class="language-javascript">function updateName(event) {
-  name.value = event.currentTarget.value;
-}</code></pre>
+        <hr class="rule" />
+        <section class="stack">
+          <h2 class="heading">For small projects</h2>
+          <p class="text">
+            Add a counter, a form, or a filterable list to an HTML page without turning the whole
+            page into an app.
+          </p>
+          <p class="text">
+            Hayloft enhances regular HTML with <code class="inline">&lt;template&gt;</code> islands.
+            No need to learn new component syntax or set up a build step.
+          </p>
+          <pre
+            class="code-lg frame"
+            tabindex="0"
+          ><code class="language-bash">upm add hayloft</code></pre>
         </section>
-      </section>
-      <section>
-        <h2>For small projects</h2>
-        <p>
-          Add a counter, a form, or a filterable list to an HTML page without turning the whole page
-          into an app.
-        </p>
-        <p>
-          Hayloft enhances regular HTML with <code>&lt;template&gt;</code> islands. No need to learn
-          new component syntax or set up a build step.
-        </p>
-        <pre><code class="language-bash">upm add hayloft</code></pre>
-      </section>
-    </main>
-    <footer>
-      <a href="https://github.com/TrySound/framework">GitHub</a>
-    </footer>
+      </main>
+      <footer class="center">
+        <a class="button" href="https://github.com/TrySound/hayloft">GitHub</a>
+      </footer>
+    </div>
     <script type="module" src="/main.ts"></script>
   </body>
 </html>

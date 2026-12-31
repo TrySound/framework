@@ -3,7 +3,16 @@ import { createGrammarLoader } from "microlighter/grammar-dependencies.js";
 
 // Use the loader so dev-server cache query strings cannot create a second
 // copy of the HTML grammar separate from the one used by highlightAll.
-const grammarReady = createGrammarLoader()(["html"]).then(({ languages }) => {
+const grammarReady = createGrammarLoader()(["html", "bash"]).then(({ languages }) => {
+  // The stock Bash grammar does not classify commands such as `upm add`.
+  languages.bash!.patterns.unshift({
+    match: "^[ \\t]*(upm)\\b(?:[ \\t]+(add|install|run|remove)\\b)?",
+    captures: {
+      1: { name: "entity.name.function" },
+      2: { name: "keyword.control" },
+    },
+  });
+
   const html = languages.html!;
   // Extend the same grammar object that Microlighter loads for language-html.
   html.patterns.unshift({
