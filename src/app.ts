@@ -1,4 +1,4 @@
-import { bindTemplate, createDeferred } from "./bindings";
+import { bindTemplate, createDeferred, parseMarker, removeRegion } from "./bindings";
 
 type Cleanup = () => void;
 
@@ -6,8 +6,8 @@ let currentCleanups: Cleanup[] | null = null;
 
 export const defineApp = (name: string, factory: () => object) => {
   const cleanups: Cleanup[] = [];
-  let start: Comment | undefined;
-  let end: Comment | undefined;
+  let start: ChildNode | undefined;
+  let end: ChildNode | undefined;
   let destroyed = false;
   let disposeBindings: Cleanup | undefined;
 
@@ -28,10 +28,9 @@ export const defineApp = (name: string, factory: () => object) => {
       cleanups.splice(0);
 
       if (start && end) {
-        const range = document.createRange();
-        range.setStartBefore(start);
-        range.setEndAfter(end);
-        range.deleteContents();
+        removeRegion(start, end);
+        start.remove();
+        end.remove();
         start = undefined;
         end = undefined;
       }
@@ -45,6 +44,23 @@ export const defineApp = (name: string, factory: () => object) => {
       `App "${name}" was not mounted: add <template data-app="${name}"> to the page before calling defineApp().`,
     );
     return { destroy };
+  }
+
+  let placeholder: ChildNode | null = null;
+  let placeholderEnd = template.nextSibling;
+
+  while (placeholderEnd) {
+    const [kind, data] = parseMarker(placeholderEnd) ?? [];
+
+    if (placeholder) {
+      if (kind === "endapp") {
+        break;
+      }
+    } else if (kind === "app" && data?.trim() === name) {
+      placeholder = placeholderEnd;
+    }
+
+    placeholderEnd = placeholderEnd.nextSibling;
   }
 
   const fragment = document.importNode(template.content, true);
@@ -67,11 +83,18 @@ export const defineApp = (name: string, factory: () => object) => {
     return { destroy };
   }
 
-  start = document.createComment(`?app ${name}`);
-  end = document.createComment("?endapp");
-  fragment.prepend(start);
-  fragment.append(end);
-  template.after(fragment);
+  start = (placeholderEnd && placeholder) ?? document.createComment("");
+  end = placeholderEnd ?? document.createComment("");
+  start.nodeValue = "";
+  end.nodeValue = "";
+
+  if (placeholderEnd) {
+    removeRegion(start, end);
+  } else {
+    template.after(start, end);
+  }
+
+  end.before(fragment);
 
   execute();
 

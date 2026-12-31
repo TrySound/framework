@@ -24,7 +24,6 @@
         <h1 class="display">Hayloft</h1>
         <p class="subheading">Adds reactivity to HTML.</p>
         <nav class="row">
-          <a class="button" href="#examples">Get started</a>
           <a class="button" href="https://github.com/TrySound/hayloft">GitHub</a>
         </nav>
         <pre
@@ -45,6 +44,13 @@
                   <button class="button" @click="increment">+</button>
                 </div>
               </template>
+              <?app counter>
+                <div class="row">
+                  <button class="button" disabled>−</button>
+                  <span class="value">0</span>
+                  <button class="button" disabled>+</button>
+                </div>
+              <?endapp>
             </div>
             <pre
               class="code-md frame"

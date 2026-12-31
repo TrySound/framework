@@ -1,3 +1,4 @@
+import { signal } from "@preact/signals-core";
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineApp, onDestroy } from "../src/app";
 
@@ -64,7 +65,7 @@ describe("app lifecycle", () => {
       ).toEqual(["HEADER", "P", "SPAN", "FOOTER"]);
     });
 
-    it("encloses rendered content in named app markers", () => {
+    it("encloses rendered content in empty comments", () => {
       host.innerHTML = '<template data-app="counter"><p>Counter</p></template>';
       const template = host.querySelector("template");
       assert(template);
@@ -76,11 +77,210 @@ describe("app lifecycle", () => {
       assert(start);
       assert(end);
       expect(start.nodeType).toBe(Node.COMMENT_NODE);
-      expect(start.nodeValue).toBe("?app counter");
+      expect(start.nodeValue).toBe("");
       expect(end.nodeType).toBe(Node.COMMENT_NODE);
-      expect(end.nodeValue).toBe("?endapp");
+      expect(end.nodeValue).toBe("");
       expect(start.nextSibling).toBe(host.querySelector("p"));
       expect(end.previousSibling).toBe(host.querySelector("p"));
+    });
+
+    it.each(["html", "question-ending", "comment", "native"])(
+      "replaces prerendered content using %s markers and retains its boundaries",
+      (syntax) => {
+        const suffix = syntax === "question-ending" ? "?" : "";
+        host.innerHTML = `<header>Before</header>
+          <template data-app="counter"><p @ref="attach"><?bind title></p></template>
+          <?app counter${suffix}><article>Prerendered</article><?endapp${suffix}>
+          <footer>After</footer>`;
+        const template = host.querySelector("template");
+        const fallback = host.querySelector("article");
+        const header = host.querySelector("header");
+        const footer = host.querySelector("footer");
+        assert(template);
+        assert(fallback);
+        if (syntax === "native") {
+          fallback.previousSibling?.replaceWith(
+            document.createProcessingInstruction("app", "counter"),
+          );
+          fallback.nextSibling?.replaceWith(document.createProcessingInstruction("endapp", ""));
+        } else if (syntax === "comment") {
+          fallback.previousSibling?.replaceWith(document.createComment("?app counter"));
+          fallback.nextSibling?.replaceWith(document.createComment("?endapp"));
+        }
+        const start = fallback.previousSibling;
+        const end = fallback.nextSibling;
+        const cleanup = vi.fn();
+        const attach = vi.fn((element: Element) => {
+          expect(element.isConnected).toBe(true);
+          expect(fallback.isConnected).toBe(false);
+          return cleanup;
+        });
+
+        const app = define("counter", () => {
+          expect(fallback.isConnected).toBe(true);
+          return { title: "Ready", attach };
+        });
+
+        expect(host.querySelector("p")?.textContent).toBe("Ready");
+        expect(start?.nodeValue).toBe("");
+        expect(end?.nodeValue).toBe("");
+        expect(start?.nextSibling).toBe(host.querySelector("p"));
+        expect(end?.previousSibling).toBe(host.querySelector("p"));
+        expect(attach).toHaveBeenCalledTimes(1);
+        app.destroy();
+        expect(cleanup).toHaveBeenCalledTimes(1);
+        expect([...host.children]).toEqual([header, template, footer]);
+        expect(start?.isConnected).toBe(false);
+        expect(end?.isConnected).toBe(false);
+      },
+    );
+
+    it.each([
+      ["normal", true],
+      ["comment", true],
+      ["native", true],
+      ["normal", false],
+    ] as const)(
+      "keeps repeated mounts separate with %s boundaries and destroyFirst=%s",
+      (syntax, destroyFirst) => {
+        host.innerHTML =
+          '<template data-app="counter"><p @ref="attach"><?bind title></p></template>';
+        if (syntax === "native") {
+          host.append(
+            document.createProcessingInstruction("app", "counter"),
+            document.createTextNode("Prerendered"),
+            document.createProcessingInstruction("endapp", ""),
+          );
+        } else if (syntax === "comment") {
+          host.append(
+            document.createComment("?app counter"),
+            document.createTextNode("Prerendered"),
+            document.createComment("?endapp"),
+          );
+        }
+        const firstTitle = signal("First");
+        const secondTitle = signal("Second");
+        const firstCleanup = vi.fn();
+        const secondCleanup = vi.fn();
+        const first = define("counter", () => ({
+          title: firstTitle,
+          attach: () => firstCleanup,
+        }));
+        const firstParagraph = host.querySelector("p");
+        const second = define("counter", () => ({
+          title: secondTitle,
+          attach: () => secondCleanup,
+        }));
+        const secondParagraph = [...host.querySelectorAll("p")].find(
+          (node) => node !== firstParagraph,
+        );
+        assert(firstParagraph);
+        assert(secondParagraph);
+
+        expect(firstParagraph.isConnected).toBe(true);
+        expect(firstCleanup).not.toHaveBeenCalled();
+        expect(secondCleanup).not.toHaveBeenCalled();
+        firstTitle.value = "Updated first";
+        secondTitle.value = "Updated second";
+        expect(firstParagraph.textContent).toBe("Updated first");
+        expect(secondParagraph.textContent).toBe("Updated second");
+
+        const removed = destroyFirst ? firstParagraph : secondParagraph;
+        const retained = destroyFirst ? secondParagraph : firstParagraph;
+        const removedCleanup = destroyFirst ? firstCleanup : secondCleanup;
+        const retainedCleanup = destroyFirst ? secondCleanup : firstCleanup;
+        (destroyFirst ? first : second).destroy();
+
+        expect(removed.isConnected).toBe(false);
+        expect(retained.isConnected).toBe(true);
+        expect(removedCleanup).toHaveBeenCalledTimes(1);
+        expect(retainedCleanup).not.toHaveBeenCalled();
+        (destroyFirst ? second : first).destroy();
+        expect(host.querySelector("p")).toBeNull();
+        expect(firstCleanup).toHaveBeenCalledTimes(1);
+        expect(secondCleanup).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it("leaves the next app region untouched", () => {
+      host.innerHTML = `<template data-app="counter"><p>Ready</p></template>
+        <?app counter><section>Old</section><?endapp>
+        <?app other><aside>Keep</aside><?endapp>`;
+      const aside = host.querySelector("aside");
+      const otherStart = aside?.previousSibling;
+      const otherEnd = aside?.nextSibling;
+
+      const app = define("counter", () => ({}));
+
+      expect(host.querySelector("section")).toBeNull();
+      expect(host.querySelector("p")?.textContent).toBe("Ready");
+      app.destroy();
+      expect(host.querySelector("aside")).toBe(aside);
+      expect(otherStart?.isConnected).toBe(true);
+      expect(otherEnd?.isConnected).toBe(true);
+    });
+
+    it("does not consume an unrelated region after intervening elements", () => {
+      host.innerHTML = `<template data-app="counter"><p>Ready</p></template>
+        <hr><?app other><aside>Keep</aside><?endapp>`;
+      const aside = host.querySelector("aside");
+      const app = define("counter", () => ({}));
+      expect(host.querySelector("p")?.textContent).toBe("Ready");
+      app.destroy();
+      expect(host.querySelector("aside")).toBe(aside);
+    });
+
+    it("finds named sibling markers past unrelated nodes and other app regions", () => {
+      host.innerHTML = `<template data-app="counter"><p>Ready</p></template>
+        <hr><!-- Keep -->Text
+        <?app other><aside>Keep</aside><?endapp>
+        <?app counter><article>Prerendered</article><?endapp>`;
+      const hr = host.querySelector("hr");
+      const aside = host.querySelector("aside");
+
+      const app = define("counter", () => ({}));
+
+      expect(host.querySelector("article")).toBeNull();
+      expect(host.querySelector("p")?.textContent).toBe("Ready");
+      expect(host.querySelector("hr")).toBe(hr);
+      expect(host.querySelector("aside")).toBe(aside);
+      expect(host.textContent).toContain("Text");
+      app.destroy();
+      expect(host.querySelector("article, p")).toBeNull();
+      expect(hr?.isConnected).toBe(true);
+      expect(aside?.isConnected).toBe(true);
+    });
+
+    it("silently ignores an unclosed prerendered region", () => {
+      host.innerHTML = `<template data-app="counter"><p>Ready</p></template>
+        <?app counter><article>Keep</article>`;
+      const original = host.innerHTML;
+      const factory = vi.fn(() => ({}));
+      const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+      const app = define("counter", factory);
+
+      expect(host.querySelector("p")?.textContent).toBe("Ready");
+      expect(factory).toHaveBeenCalledTimes(1);
+      expect(warning).not.toHaveBeenCalled();
+      app.destroy();
+      expect(host.innerHTML).toBe(original);
+    });
+
+    it("preserves prerendered content when template binding fails", () => {
+      host.innerHTML = `<template data-app="counter"><?if ready><p>Broken</p></template>
+        <?app counter><article>Keep</article><?endapp>`;
+      const original = host.innerHTML;
+      const cleanup = vi.fn();
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+
+      define("counter", () => {
+        onDestroy(cleanup);
+        return { ready: true };
+      }).destroy();
+
+      expect(host.innerHTML).toBe(original);
+      expect(cleanup).toHaveBeenCalledTimes(1);
     });
 
     it("warns and skips the factory when no matching template exists", () => {

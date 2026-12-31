@@ -162,7 +162,6 @@ body,
 .preview {
   display: grid;
   place-items: center;
-  min-block-size: 7rem;
   min-inline-size: 0;
   padding: var(--space-sm);
 }

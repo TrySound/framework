@@ -96,6 +96,17 @@ Import `signal`, `computed`, `effect`, `batch`, and `untracked` from `hayloft`â€
 
 `defineApp(name, factory)` immediately mounts one matching `<template data-app="name">` into its parent. Call it after the template exists, give each app a unique name, and return values and handlers from the factory. Multiple named apps can coexist; later-inserted templates are not mounted automatically.
 
+To show prerendered HTML before JavaScript loads, place an optional named sibling region after the template:
+
+```html
+<template data-app="counter"><p><?bind count></p></template>
+<?app counter>
+  <p>0</p>
+<?endapp>
+```
+
+Once the template is bound, the app replaces everything between these markers, reusing the boundaries. Both marker values are cleared so later mounts cannot reclaim a live instance. Newly created boundaries are empty comments; reused native processing instructions keep their targets with empty data. Match the prerendered layout to the template to avoid layout shift. This is replacement, not hydration: existing DOM identity, listeners, and user edits are not preserved. Both markers must share the template's parent; the next sibling `<?endapp>` closes the region, so app regions must not nest as siblings. An unclosed region is silently ignored; the app mounts normally without replacing it. The app finds the first matching opening marker among the template's following siblings, leaving intervening nodes untouched. Without a matching region, mounting works as before.
+
 `app.destroy()` removes that app's rendered DOM and disposes its bindings, listeners, and ref cleanups. It is safe to call more than once. Removing branches or list rows also cleans up their scopes; retained keyed rows keep their refs.
 
 Use `onDestroy` synchronously inside the factory for resources you create yourself:

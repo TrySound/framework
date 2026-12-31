@@ -97,13 +97,13 @@ const resolve = (scopes: object[], segments: string[]) => {
   return value instanceof Signal ? value.value : value;
 };
 
-const parseMarker = (node: Node): [string, string] | undefined => {
+export const parseMarker = (node: Node): [string, string] | undefined => {
   if (node.nodeType === Node.PROCESSING_INSTRUCTION_NODE) {
     const marker = node as ProcessingInstruction;
 
     return [marker.target, marker.data];
   } else if (node.nodeType === Node.COMMENT_NODE) {
-    const match = /^\?(bind|if|each|else|endif|endeach)(?=\s|\?|$)\s*([\s\S]*)$/.exec(
+    const match = /^\?(bind|if|each|else|endif|endeach|app|endapp)(?=\s|\?|$)\s*([\s\S]*)$/.exec(
       node.nodeValue ?? "",
     );
 
@@ -159,7 +159,7 @@ const invalid: (node: Node) => never = (node) => {
   );
 };
 
-const removeRegion = (start: Node, end: ChildNode) => {
+export const removeRegion = (start: ChildNode, end: ChildNode) => {
   while (start.nextSibling && start.nextSibling !== end) {
     start.nextSibling.remove();
   }
@@ -174,7 +174,7 @@ type Iteration = {
 };
 
 const bindEach = (
-  start: Node,
+  start: ChildNode,
   end: ChildNode,
   branches: [Branch, ...Branch[]],
   scopes: object[],
@@ -263,10 +263,9 @@ const bindEach = (
             for (const [key, row] of rows) {
               if (!next.has(key)) {
                 row.dispose();
-                const range = document.createRange();
-                range.setStartBefore(row.start);
-                range.setEndAfter(row.end);
-                range.deleteContents();
+                removeRegion(row.start, row.end);
+                row.start.remove();
+                row.end.remove();
               }
             }
             rows = next;
@@ -361,7 +360,7 @@ const readBlock = (start: ChildNode, blockKind: "if" | "each", data: string) => 
 };
 
 const bindIf = (
-  start: Node,
+  start: ChildNode,
   end: ChildNode,
   branches: [Branch, ...Branch[]],
   scopes: object[],

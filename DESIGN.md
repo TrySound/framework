@@ -95,7 +95,9 @@ const app = defineApp('todos', () => {
 - Methods use ordinary JavaScript closures. There is no framework-specific `this` binding.
 - The application source lives inside a marked `<template>`.
 - Rendered nodes mount into that template's parent at the template's position.
-- An instance owns the DOM region between its runtime-generated `app` and `endapp` markers, not siblings outside that region or the entire parent. Nodes inserted or replaced inside the region belong to it and are removed on destruction. The markers themselves must remain in place until destruction.
+- An optional `<?app name>…<?endapp>` region supplies prerendered content. A single sibling scan finds the first matching opening marker after the template, then its closing marker; intervening nodes outside the region stay untouched. Its name must match the template. Both boundaries must be siblings of the template. The next sibling `<?endapp>` closes the region; app regions must not nest as siblings. An unclosed region is silently ignored: mount normally without replacing it.
+- Bind the new fragment before removing prerendered content. Reuse the supplied boundaries, clear both marker values so later mounts cannot reclaim them, replace their contents, then execute deferred refs against the connected replacement. Newly created boundaries are empty comments. Native processing instructions keep their targets with empty data. A binding failure leaves the prerendered region intact. No DOM hydration or state reconciliation is performed.
+- An instance owns the DOM region between its supplied or runtime-generated boundary markers, not siblings outside that region or the entire parent. Nodes inserted or replaced inside the region belong to it and are removed on destruction. The markers themselves must remain in place until destruction.
 - The source template is retained separately from the rendered instance.
 
 ```js
