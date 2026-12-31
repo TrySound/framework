@@ -1,7 +1,7 @@
 /* Fonts */
 @font-face {
   font-family: "Comic Neue";
-  src: url("/fonts/comic-neue-regular.ttf") format("truetype");
+  src: url("/fonts/comic-neue-regular.woff2") format("woff2");
   font-style: normal;
   font-weight: 400;
   font-display: swap;
@@ -9,7 +9,7 @@
 
 @font-face {
   font-family: "Comic Neue";
-  src: url("/fonts/comic-neue-bold.ttf") format("truetype");
+  src: url("/fonts/comic-neue-bold.woff2") format("woff2");
   font-style: normal;
   font-weight: 700;
   font-display: swap;
